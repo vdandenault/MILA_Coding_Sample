@@ -28,6 +28,87 @@ The system is a **stochastic optimal control problem**. Arrivals and output leng
 - Use Vidur's GPU iteration timing model for batches and add replica lifecycle events to the same simulation clock. Use available profiling data to check batch timings, and measure or sweep cold-start durations. Estimate energy using power assumptions for warming, serving, and idle GPUs. [Vidur](https://github.com/microsoft/vidur)
 - Use Azure LLM inference traces for arrival times and token lengths, splitting them chronologically for training, validation, and testing. Use BurstGPT for a held-out workload. Generate additional per-model traffic patterns using periodic bursts and Azure Functions invocation counts paired with LLM token lengths. Document how requests and deadline targets are assigned to the simulated models. [Azure LLM Inference Traces](https://github.com/Azure/AzurePublicDataset/blob/master/AzureLLMInferenceDataset2024.md) · [BurstGPT](https://github.com/hpmll/burstgpt) · [Azure Functions Trace](https://github.com/Azure/AzurePublicDataset/blob/master/AzureFunctionsDataset2019.md)
 
+## Data
+
+From the repository root, install the package in a Python 3.10 or later virtual environment.
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
+```
+
+Use `serving-sim` to run the project. The current command exports Azure replay windows. The package has no runtime dependencies outside the Python standard library.
+
+### Download Azure LLM Inference Trace 2024
+
+Azure released two CSVs, about 1.83 GB total. Each row gives a UTC arrival timestamp and the numbers of context and generated tokens. The traces are available under CC BY. Cite Stojkovic et al., *DynamoLLM: Designing LLM Inference Clusters for Performance and Energy Efficiency* (HPCA 2025). [Dataset documentation and license](https://github.com/Azure/AzurePublicDataset/blob/master/AzureLLMInferenceDataset2024.md) · [DynamoLLM paper](https://arxiv.org/abs/2408.00741)
+
+```sh
+mkdir -p data/raw/azure-llm-2024 data/replay
+base_url=https://github.com/Azure/AzurePublicDataset/releases/download/dataset-llm-2024
+for workload in code conv; do
+    file="AzureLLMInferenceTrace_${workload}_1week.csv"
+    target="data/raw/azure-llm-2024/$file"
+    curl --fail --location --retry 3 --continue-at - \
+        --output "$target.part" "$base_url/$file" && mv "$target.part" "$target"
+done
+```
+
+| Trace | Requests |
+| --- | ---: |
+| Code | 16,803,695 |
+| Conversation | 27,303,999 |
+
+The entire `data/` directory is Git-ignored.
+
+### Build a replay
+
+```sh
+mkdir -p data/replay
+serving-sim replay code --model-id small --deadline-budget-us 2000000 \
+    --duration-us 10000000 > data/replay/azure-code-10s.jsonl
+serving-sim replay conversation --model-id large --deadline-budget-us 2000000 \
+    --duration-us 10000000 > data/replay/azure-conversation-10s.jsonl
+```
+
+These examples assign the code and conversation streams to `small` and `large` respectively, with a two-second completion budget for both. Model IDs and budgets are experiment inputs. Each command extracts a half-open window relative to the first timestamp of its source file, optionally advanced by `--start-us`. Arrival times are rebased to the start of that window and request IDs retain their source row numbers. The examples use independent clocks. For chronological splits within a source, use disjoint start offsets and durations.
+
+Each JSONL record contains a public `request` and its realized `output_tokens` for the simulator. Pass only the public request to policies. Arrival times, deadlines, and event times are integer microseconds on the replay clock.
+
+### Check the contract offline
+
+```sh
+python -m unittest discover -s tests -v
+```
+
+`serving_sim.workloads.synthetic_trace` takes a seed and one of `steady`, `staggered`, `overlapping`, or `drop`. Each generated trace has a 60-second arrival window and a five-second drain.
+
+The hand-written check starts with the small model on a single GPU. It drains through time 4, and the large model warms from 4 to 8. Arrivals before time 12 count, and events through time 15 count.
+
+| Request | Arrival | Deadline | First token | Completion | Outcome |
+| --- | ---: | ---: | ---: | ---: | --- |
+| a | 0 | 4 | 4 | 4 | On time |
+| b | 1 | 8 | 10 | 12 | Late |
+| c | 2 | 11 | | | Rejected at 2 |
+| d | 10 | 15 | 14 | 16 | Unfinished at run end |
+| e | 12 | 17 | | | Outside arrival window |
+
+The expected miss rate is 3/4 overall, 0/1 for the small model, and 3/3 for the large model. Time to first token uses three samples (4, 9, 4 μs), including the unfinished request. End-to-end latency uses two samples (4, 11 μs). Nearest-rank p95 and p99 are 9 μs for time to first token and 11 μs for end-to-end latency.
+
+## Development
+
+Ruff is the project linter. Install the development extra and run it from the repository root.
+
+```sh
+python -m pip install -e '.[dev]'
+ruff check .
+```
+
+Use absolute imports throughout the package. Put imports at the top of each Python file, grouped into standard library, third-party, and local imports. Keep file headers free of comments and module docstrings. Put documentation in function or method docstrings, with class docstrings for shared behavior.
+
+Prefer keyword arguments at call sites when they make the call clearer. Keep parameters usable by position or by keyword unless the API requires keyword-only arguments.
+
 ## Hardware, models, and live experiments
 
 | Stage | Planned environment | What it will measure |
