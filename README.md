@@ -38,7 +38,7 @@ source .venv/bin/activate
 python -m pip install -e .
 ```
 
-Use `serving-sim` to run the project. The current command exports Azure replay windows. The package has no runtime dependencies outside the Python standard library.
+Use `serving-sim replay` to export Azure replay windows.
 
 ### Download Azure LLM Inference Trace 2024
 
@@ -115,6 +115,57 @@ In `single`, the first token is emitted at 5 μs and the request completes at it
 The baseline admits requests in FIFO order within each model. A batch can prefill one fixed-size chunk and decode one token for each eligible active request. It reserves KV capacity for the prompt and the configured maximum output length, releasing the reservation on completion. Batch duration is the sum of the configured per-token costs for the work in the batch. These timing profiles are illustrative.
 
 The reactive allocator uses waiting queue depth and counts pending starts when it decides whether to add capacity. It can transfer an eligible GPU from a model with an empty queue. The old replica finishes its admitted work before the replacement begins loading. The simulator enforces minimum ready time, GPU capacity, and model-compatible routing.
+
+### Compare schedulers with fixed placement
+
+```sh
+serving-sim run scheduling --scheduler fifo
+serving-sim run scheduling --scheduler edf
+serving-sim run scheduling --scheduler deadline
+
+mkdir -p data/replay
+serving-sim compare > data/replay/scheduler-comparison.json
+serving-sim compare --mixed-deadlines > data/replay/scheduler-comparison-mixed.json
+```
+
+In the tiny `scheduling` trace, the urgent request completes at 9 μs under FIFO and 5 μs under EDF and deadline-aware batching. Its deadline is 5 μs. The deadline-aware event log includes each candidate batch, its predicted miss risk, and the selected alternative. Use `--explain` to include these decisions in other `run` scenarios, and `--fixed-placement` for one ready replica per model.
+
+`compare` fixes one replica per model and runs FIFO, EDF, and two versions of deadline-aware batching on the same held-out arrivals. EDF chooses the next admission by deadline and keeps the same fixed batching as FIFO. The uniform two-second deadline budget makes EDF and FIFO order requests identically within a model. `--mixed-deadlines` gives every fourth arrival a one-second budget.
+
+The first 60 seconds of each Azure source are used for training, the next 20 seconds for validation, and the next 10 seconds for testing. These offsets are relative to each source's first row. Code traffic is assigned to the small model and conversation traffic to the large model. The report includes p50 and p90 prediction coverage by model and generated prefix, plus held-out deadline and latency metrics by model and realized output length.
+
+The conditioned predictor uses the model, a prompt-length bucket, and the observed generated prefix. The `deadline-static` comparison holds the remaining-length distribution fixed per model. The scheduler compares a bounded set of KV-feasible prefill and decode choices. It estimates risk using the candidate batch duration and each request's remaining service. It minimizes total excess above the per-request risk budget when no candidate satisfies it. An age threshold gives the oldest feasible request progress. Profiles and deadline budgets are illustrative, and estimated risk uses an approximation of future contention.
+
+### Search experiment settings
+
+The [Azure experiment config](src/serving_sim/configs/azure.yaml) defines the chronological windows, model and GPU profiles, deadlines, predictor settings, scheduler parameters, and report buckets. The small hand-checkable scenarios keep their settings in code alongside their traces.
+
+Run a Hydra grid search over risk budget and maximum prefill chunk size. Every trial fits on the training window and reports validation deadline miss rate. Choose settings on validation before using `compare` on the test window. [Hydra multirun](https://hydra.cc/docs/1.3/tutorials/basic/running_your_app/multi-run/)
+
+```sh
+serving-sim sweep -m scheduler.risk_budget=0.05,0.1 simulation.prefill_chunk_tokens=64,128
+```
+
+Each trial records `resolved_config.yaml`, `metrics.json`, and Hydra's configuration and overrides under `data/runs/`. Evaluate a selected trial with `serving-sim compare --config PATH/TO/resolved_config.yaml`. Run these commands from the repository root when using the default relative dataset path. [Hydra run directories](https://hydra.cc/docs/1.3/tutorials/basic/running_your_app/working_directory/)
+
+Use MLflow to compare trials in a local run table. Each tracked trial records scheduler and predictor parameters, validation metrics, the resolved YAML, and the full metrics report. The current predictor fits in one pass, so validation metrics are logged at step zero. [MLflow Tracking](https://mlflow.org/docs/latest/tracking/)
+
+```sh
+python -m pip install -e '.[mlflow]'
+export MLFLOW_DISABLE_TELEMETRY=true
+serving-sim sweep -m tracking.mlflow=true scheduler.risk_budget=0.05,0.1
+mlflow server --backend-store-uri sqlite:///data/runs/mlflow/tracking.db --host 127.0.0.1
+```
+
+Open `http://127.0.0.1:5000` and select `serving-sim-validation`. The database and artifacts are stored under `data/runs/mlflow/`.
+
+TensorBoard remains available for plotting scalar metrics. [TensorBoard guide](https://www.tensorflow.org/tensorboard/get_started)
+
+```sh
+python -m pip install -e '.[tracking]'
+serving-sim sweep -m tracking.tensorboard=true scheduler.risk_budget=0.05,0.1
+tensorboard --logdir data/runs
+```
 
 ## Development
 

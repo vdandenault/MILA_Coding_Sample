@@ -100,4 +100,24 @@ class ReplicaStateChange:
     kind: Literal["replica_state_change"] = field(init=False, default="replica_state_change")
 
 
-Event = Arrival | FirstToken | Completion | Rejection | BatchStep | ReplicaStateChange
+@dataclass(frozen=True)
+class BatchAlternative:
+    admit: str | None
+    prefill: tuple[str, int] | None
+    decode: tuple[str, ...]
+    duration_us: int
+    max_miss_probability: float
+    violation: float
+
+
+@dataclass(frozen=True)
+class ScheduleDecision:
+    time_us: int
+    gpu_id: str
+    selected_index: int
+    alternatives: tuple[BatchAlternative, ...]
+    enforced_progress: str | None = None
+    kind: Literal["schedule_decision"] = field(init=False, default="schedule_decision")
+
+
+Event = Arrival | FirstToken | Completion | Rejection | BatchStep | ReplicaStateChange | ScheduleDecision

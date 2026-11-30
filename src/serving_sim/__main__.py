@@ -1,10 +1,29 @@
 import argparse
 import json
+import os
+import sys
 from dataclasses import asdict, replace
 from pathlib import Path
 
+from omegaconf import OmegaConf
+from omegaconf.errors import OmegaConfBaseException
+
 from serving_sim.azure import AZURE_FILES, read_azure
-from serving_sim.metrics import Metrics, summarize
+from serving_sim.experiments import (
+    AZURE_RAW_DIR,
+    SCHEDULERS,
+    SPLITS,
+    azure_split,
+    fit_predictor,
+    load_experiment_config,
+    metrics_json,
+    scheduler_for,
+    score_scheduler,
+    toy_predictor,
+    validate_windows,
+)
+from serving_sim.metrics import summarize
+from serving_sim.predictor import calibration
 from serving_sim.scenarios import SCENARIOS, scenario_for
 from serving_sim.simulator import simulate
 
@@ -21,42 +40,100 @@ def _replay(args: argparse.Namespace) -> None:
         print(json.dumps(asdict(record), separators=(",", ":")))
 
 
-def _metrics_json(metrics: Metrics) -> dict:
-    return {**asdict(metrics), "deadline_miss_rate": metrics.deadline_miss_rate}
-
-
 def _run(args: argparse.Namespace) -> None:
     scenario = scenario_for(args.scenario, args.seed)
     config = scenario.config
+    allocator = scenario.allocator
+    if args.fixed_placement:
+        config = replace(config, initial_models=tuple(config.models))
+        allocator = None
     if args.zero_startup:
         config = replace(
             config,
             models={model: replace(profile, startup_us=0) for model, profile in config.models.items()},
         )
-    result = simulate(scenario.trace, config, scenario.window, scenario.allocator)
+    predictor = None
+    scheduler_options = {}
+    if args.scheduler in ("deadline", "deadline-static"):
+        if args.scenario == "scheduling":
+            predictor = toy_predictor()
+            scheduler_options["max_wait_us"] = 10
+        else:
+            experiment = load_experiment_config()
+            experiment.data.raw_dir = str(args.raw_dir)
+            validate_windows(experiment)
+            predictor = fit_predictor(experiment, azure_split(experiment, "train"))
+            scheduler_options.update(
+                risk_budget=experiment.scheduler.risk_budget, max_wait_us=experiment.scheduler.max_wait_us,
+            )
+    scheduler = scheduler_for(
+        args.scheduler, predictor, explain=args.explain or args.scenario == "scheduling", **scheduler_options,
+    )
+    result = simulate(scenario.trace, config, scenario.window, allocator, scheduler)
     overall, per_model = summarize(result.requests, result.events, scenario.window)
     print(json.dumps({
         "scenario": args.scenario,
+        "scheduler": args.scheduler,
         "seed": args.seed,
         "window": asdict(scenario.window),
         "config": asdict(config),
-        "allocator": asdict(scenario.allocator) if scenario.allocator else None,
-        "metrics": _metrics_json(overall),
-        "per_model": {model: _metrics_json(metrics) for model, metrics in per_model.items()},
+        "allocator": asdict(allocator) if allocator else None,
+        "metrics": metrics_json(overall),
+        "per_model": {model: metrics_json(metrics) for model, metrics in per_model.items()},
         "peak_kv_tokens": result.peak_kv_tokens,
         "requests": [asdict(request) for request in result.requests],
         "events": [asdict(event) for event in result.events],
     }, separators=(",", ":")))
 
 
+def _compare(args: argparse.Namespace) -> None:
+    config = load_experiment_config(args.config)
+    if args.raw_dir is not None:
+        config.data.raw_dir = str(args.raw_dir)
+    if args.risk_budget is not None:
+        config.scheduler.risk_budget = args.risk_budget
+    if args.max_wait_us is not None:
+        config.scheduler.max_wait_us = args.max_wait_us
+    if args.mixed_deadlines:
+        config.data.mixed_deadlines = True
+    validate_windows(config)
+    traces = {split: azure_split(config, split) for split in SPLITS}
+    predictor = fit_predictor(config, traces["train"])
+    prefixes = tuple(config.predictor.calibration_prefixes)
+    windows = OmegaConf.to_container(config.data.windows, resolve=True)
+    print(json.dumps({
+        "sources": dict(config.data.sources),
+        "deadline_budget_us": config.data.deadline_budget_us,
+        "tight_deadline_budget_us": config.data.tight_deadline_budget_us if config.data.mixed_deadlines else None,
+        "splits": {
+            name: {**windows[name], "requests": len(records)} for name, records in traces.items()
+        },
+        "window": {"arrival_cutoff_us": windows["test"]["duration_us"], "drain_us": config.data.drain_us},
+        "config": OmegaConf.to_container(config.simulation, resolve=True),
+        "experiment_config": OmegaConf.to_container(config, resolve=True),
+        "risk_budget": config.scheduler.risk_budget,
+        "max_wait_us": config.scheduler.max_wait_us,
+        "calibration": {
+            "conditional": calibration(predictor, traces["validation"], prefixes=prefixes),
+            "static": calibration(predictor, traces["validation"], conditional=False, prefixes=prefixes),
+        },
+        "results": {
+            name: score_scheduler(config, predictor, traces["test"], "test", name) for name in SCHEDULERS
+        },
+    }, separators=(",", ":")))
+
+
 def main() -> None:
     """Parse command-line arguments and run the selected experiment command."""
+    if sys.argv[1:2] == ["sweep"]:
+        os.execv(sys.executable, [sys.executable, "-m", "serving_sim.sweep", *sys.argv[2:]])
+
     parser = argparse.ArgumentParser(description="Run LLM serving experiments.")
     commands = parser.add_subparsers(dest="command", required=True)
 
     replay = commands.add_parser("replay", help="Export a window from an Azure trace as JSONL")
     replay.add_argument("trace", choices=AZURE_FILES)
-    replay.add_argument("--raw-dir", type=Path, default=Path("data/raw/azure-llm-2024"))
+    replay.add_argument("--raw-dir", type=Path, default=AZURE_RAW_DIR)
     replay.add_argument("--model-id", required=True)
     replay.add_argument("--deadline-budget-us", type=int, required=True)
     replay.add_argument("--start-us", type=int, default=0)
@@ -67,12 +144,25 @@ def main() -> None:
     run.add_argument("scenario", choices=SCENARIOS)
     run.add_argument("--seed", type=int, default=0)
     run.add_argument("--zero-startup", action="store_true", help="Set all model startup times to zero")
+    run.add_argument("--scheduler", choices=SCHEDULERS, default="fifo")
+    run.add_argument("--fixed-placement", action="store_true", help="Use one ready replica per model")
+    run.add_argument("--explain", action="store_true", help="Log deadline scheduler batch alternatives")
+    run.add_argument("--raw-dir", type=Path, default=AZURE_RAW_DIR)
     run.set_defaults(run=_run, parser=run)
 
+    compare = commands.add_parser("compare", help="Compare schedulers on held-out Azure traffic")
+    compare.add_argument("--config", type=Path, help="Load an experiment YAML, such as a saved sweep configuration")
+    compare.add_argument("--raw-dir", type=Path)
+    compare.add_argument("--risk-budget", type=float)
+    compare.add_argument("--max-wait-us", type=int)
+    compare.add_argument("--mixed-deadlines", action="store_true", help="Give every fourth request a tighter deadline")
+    compare.set_defaults(run=_compare, parser=compare)
+
+    commands.add_parser("sweep", help="Run Hydra validation trials with saved configs and metrics")
     args = parser.parse_args()
     try:
         args.run(args)
-    except (OSError, OverflowError, ValueError) as exc:
+    except (OSError, OverflowError, ValueError, OmegaConfBaseException) as exc:
         args.parser.error(str(exc))
 
 

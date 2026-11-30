@@ -13,8 +13,16 @@ from serving_sim.allocator import (
     RetireReplica,
     StartReplica,
 )
+from serving_sim.scheduler import (
+    BatchChoice,
+    BatchObservation,
+    FixedChunkScheduler,
+    Progress,
+    Scheduler,
+)
 from serving_sim.schema import (
     Arrival,
+    BatchAlternative,
     BatchStep,
     Completion,
     Event,
@@ -25,6 +33,7 @@ from serving_sim.schema import (
     ReplicaStateChange,
     Request,
     RunWindow,
+    ScheduleDecision,
 )
 
 
@@ -100,17 +109,21 @@ def simulate(
     config: SimulationConfig,
     window: RunWindow,
     allocator: Allocator | None = None,
+    scheduler: Scheduler | None = None,
 ) -> SimulationResult:
     """Run one trace with fixed placement or a replica allocator."""
-    return _Simulation(config, window, allocator).run(trace)
+    return _Simulation(config, window, allocator, scheduler or FixedChunkScheduler()).run(trace)
 
 
 class _Simulation:
-    def __init__(self, config: SimulationConfig, window: RunWindow, allocator: Allocator | None):
+    def __init__(
+        self, config: SimulationConfig, window: RunWindow, allocator: Allocator | None, scheduler: Scheduler
+    ):
         self.config = config
         self.profiles = dict(config.models)
         self.window = window
         self.allocator = allocator
+        self.scheduler = scheduler
         self.now = 0
         self.events: list[Event] = []
         self.pending: list[tuple[int, _Priority, int, Callable[[], None]]] = []
@@ -176,54 +189,78 @@ class _Simulation:
             return
 
         profile = self.profiles[model]
-        prefill = next(
-            (request for request in replica.active.values() if
-             request.prefilled < request.record.request.prompt_tokens),
-            None,
-        )
-        if prefill is None and replica.state == "ready":
-            prefill = self._admit(replica, self.queues[model], profile)
-
-        decode_ids = tuple(
-            request_id for request_id, request in replica.active.items()
-            if request.prefilled == request.record.request.prompt_tokens
-        )
-        prefill_step = ()
-        if prefill is not None and prefill.record.request.prompt_tokens:
-            request = prefill.record.request
-            tokens = min(request.prompt_tokens - prefill.prefilled, self.config.prefill_chunk_tokens)
-            prefill_step = ((request.request_id, tokens),)
-        duration = (
-            sum(tokens for _, tokens in prefill_step) * profile.prefill_us_per_token
-            + len(decode_ids) * profile.decode_us_per_token
-        )
-        if duration:
-            replica.busy = True
-            self._schedule(
-                self.now + duration,
-                _Priority.BATCH,
-                partial(self._finish_batch, replica, model, prefill_step, decode_ids),
+        queue = self.queues[model] if replica.state == "ready" else ()
+        while replica.active or queue:
+            observation = BatchObservation(
+                now_us=self.now,
+                active=tuple(
+                    Progress(item.record.request, item.prefilled, item.generated)
+                    for item in replica.active.values()
+                ),
+                waiting=tuple(record.request for record in queue),
+                kv_free_tokens=profile.kv_capacity_tokens - replica.kv_tokens,
+                output_reserve_tokens=profile.max_output_tokens,
+                chunk_tokens=self.config.prefill_chunk_tokens,
+                prefill_us_per_token=profile.prefill_us_per_token,
+                decode_us_per_token=profile.decode_us_per_token,
             )
+            choice = self.scheduler.choose(observation)
+            plan = choice.plan
+            if plan.admit is not None:
+                record = next((row for row in queue if row.request.request_id == plan.admit), None)
+                if record is None or not observation.fits(record.request) or any(
+                    item.prompt_left for item in observation.active
+                ):
+                    raise ValueError(f"infeasible admission: {plan.admit}")
+                self.queues[model].remove(record)
+                if not record.request.prompt_tokens and not record.output_tokens:
+                    self.events.append(Completion(self.now, plan.admit))
+                    continue
+                self._admit(replica, record, profile)
 
-    def _admit(
-        self, replica: _Replica, queue: deque[ReplayRequest], profile: ModelProfile
-    ) -> _ActiveRequest | None:
-        while queue:
-            record = queue[0]
-            request = record.request
-            reserved = request.prompt_tokens + profile.max_output_tokens
-            if replica.kv_tokens + reserved > profile.kv_capacity_tokens:
-                break
-            queue.popleft()
-            if not request.prompt_tokens and not record.output_tokens:
-                self.events.append(Completion(self.now, request.request_id))
-                continue
-            active = _ActiveRequest(record=record, reserved_tokens=reserved)
-            replica.active[request.request_id] = active
-            replica.kv_tokens += reserved
-            replica.peak_kv_tokens = max(replica.peak_kv_tokens, replica.kv_tokens)
-            return active
-        return None
+            if plan.prefill is not None:
+                request_id, tokens = plan.prefill
+                item = replica.active.get(request_id)
+                if item is None or not 0 < tokens <= min(
+                    item.record.request.prompt_tokens - item.prefilled, observation.chunk_tokens
+                ):
+                    raise ValueError(f"infeasible prefill: {plan.prefill}")
+            if len(set(plan.decode)) != len(plan.decode) or any(
+                request_id not in replica.active or
+                replica.active[request_id].prefilled != replica.active[request_id].record.request.prompt_tokens
+                for request_id in plan.decode
+            ):
+                raise ValueError(f"infeasible decode: {plan.decode}")
+            duration = observation.duration(plan)
+            if duration:
+                self._log_choice(replica.gpu_id, choice)
+                replica.busy = True
+                self._schedule(
+                    self.now + duration,
+                    _Priority.BATCH,
+                    partial(self._finish_batch, replica, model, (plan.prefill,) if plan.prefill else (), plan.decode),
+                )
+            elif replica.active:
+                raise ValueError("scheduler must advance active requests")
+            return
+
+    def _admit(self, replica: _Replica, record: ReplayRequest, profile: ModelProfile) -> None:
+        reserved = record.request.prompt_tokens + profile.max_output_tokens
+        replica.active[record.request.request_id] = _ActiveRequest(record=record, reserved_tokens=reserved)
+        replica.kv_tokens += reserved
+        replica.peak_kv_tokens = max(replica.peak_kv_tokens, replica.kv_tokens)
+
+    def _log_choice(self, gpu_id: str, choice: BatchChoice) -> None:
+        if choice.scores:
+            alternatives = tuple(
+                BatchAlternative(
+                    score.plan.admit, score.plan.prefill, score.plan.decode,
+                    score.duration_us, score.max_miss_probability, score.violation,
+                )
+                for score in choice.scores
+            )
+            selected = next(index for index, score in enumerate(choice.scores) if score.plan == choice.plan)
+            self.events.append(ScheduleDecision(self.now, gpu_id, selected, alternatives, choice.enforced_progress))
 
     def _finish_batch(
         self, replica: _Replica, model: str, prefill: tuple[tuple[str, int], ...], decode: tuple[str, ...]

@@ -1,0 +1,52 @@
+data:
+  raw_dir: data/raw/azure-llm-2024
+  sources:
+    code: small
+    conversation: large
+  windows:
+    train: {start_us: 0, duration_us: 60000000}
+    validation: {start_us: 60000000, duration_us: 20000000}
+    test: {start_us: 80000000, duration_us: 10000000}
+  drain_us: 5000000
+  deadline_budget_us: 2000000
+  tight_deadline_budget_us: 1000000
+  tight_deadline_every: 4
+  mixed_deadlines: false
+
+simulation:
+  models:
+    small:
+      startup_us: 0
+      prefill_us_per_token: 20
+      decode_us_per_token: 250
+      kv_capacity_tokens: 32768
+      max_output_tokens: 2048
+    large:
+      startup_us: 0
+      prefill_us_per_token: 20
+      decode_us_per_token: 260
+      kv_capacity_tokens: 32768
+      max_output_tokens: 2048
+  initial_models: [small, large]
+  prefill_chunk_tokens: 128
+  control_interval_us: 100000
+  min_ready_us: 0
+
+scheduler:
+  name: deadline
+  risk_budget: 0.1
+  max_wait_us: 1000000
+
+predictor:
+  prompt_boundaries: [64, 256, 1024, 4096, 16384]
+  min_bucket_samples: 8
+  calibration_prefixes: [0, 16, 64, 256]
+
+report:
+  output_length_boundaries: [32, 128]
+
+tracking:
+  tensorboard: false
+  mlflow: false
+  mlflow_directory: data/runs/mlflow
+  mlflow_experiment: serving-sim-validation

@@ -6,7 +6,7 @@ from serving_sim.schema import ReplayRequest, Request, RunWindow
 from serving_sim.simulator import ModelProfile, SimulationConfig
 from serving_sim.workloads import WORKLOAD_WINDOW, Pattern, synthetic_trace
 
-SCENARIOS = ("single", "swap", "scale", *get_args(Pattern))
+SCENARIOS = ("single", "swap", "scale", "scheduling", *get_args(Pattern))
 
 
 @dataclass(frozen=True)
@@ -17,7 +17,7 @@ class Scenario:
     allocator: ReactiveAllocator | None = None
 
 
-def scenario_for(name: Literal["single", "swap", "scale"] | Pattern, seed: int) -> Scenario:
+def scenario_for(name: Literal["single", "swap", "scale", "scheduling"] | Pattern, seed: int) -> Scenario:
     """Build a hand-checkable or seeded offline experiment."""
     small = ModelProfile(0, 1, 2, 16, 4)
     large = ModelProfile(4, 1, 2, 16, 4)
@@ -46,6 +46,12 @@ def scenario_for(name: Literal["single", "swap", "scale"] | Pattern, seed: int) 
             SimulationConfig({"small": small}, ("small", None), 2, 1, min_ready_us=5),
             ReactiveAllocator(backlog_threshold=2),
         )
+    if name == "scheduling":
+        trace = (
+            ReplayRequest(Request("first", "small", 0, 4, 20), 1),
+            ReplayRequest(Request("urgent", "small", 0, 1, 5), 1),
+        )
+        return Scenario(trace, RunWindow(1, 20), SimulationConfig({"small": small}, ("small",), 2, 1))
     return Scenario(
         synthetic_trace(name, seed),
         WORKLOAD_WINDOW,

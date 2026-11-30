@@ -1,0 +1,12 @@
+defaults:
+  - azure
+  - _self_
+
+hydra:
+  job:
+    chdir: false
+  run:
+    dir: data/runs/${now:%Y-%m-%d}/${now:%H-%M-%S-%f}
+  sweep:
+    dir: data/runs/${now:%Y-%m-%d}/${now:%H-%M-%S-%f}
+    subdir: ${hydra.job.num}
