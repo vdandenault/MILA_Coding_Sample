@@ -96,6 +96,26 @@ The hand-written check starts with the small model on a single GPU. It drains th
 
 The expected miss rate is 3/4 overall, 0/1 for the small model, and 3/3 for the large model. Time to first token uses three samples (4, 9, 4 μs), including the unfinished request. End-to-end latency uses two samples (4, 11 μs). Nearest-rank p95 and p99 are 9 μs for time to first token and 11 μs for end-to-end latency.
 
+## Run the CPU simulator
+
+With the package installed, run any of these offline scenarios.
+
+```sh
+serving-sim run single
+serving-sim run swap
+serving-sim run swap --zero-startup
+serving-sim run scale
+serving-sim run overlapping --seed 7
+```
+
+Each run writes one JSON document to stdout with the configuration, request and replica events, deadline and latency metrics, and peak reserved KV tokens per GPU. The seeded scenarios are `steady`, `staggered`, `overlapping`, and `drop`.
+
+In `single`, the first token is emitted at 5 μs and the request completes at its 7 μs deadline. In `swap`, the small model drains until 7 μs. The large model warms from 7 to 11 μs and finishes its request at 15 μs, missing its 12 μs deadline. With zero startup time, the same request finishes at 11 μs. In `scale`, a burst triggers a second replica of the small model and both GPUs serve requests before one retires.
+
+The baseline admits requests in FIFO order within each model. A batch can prefill one fixed-size chunk and decode one token for each eligible active request. It reserves KV capacity for the prompt and the configured maximum output length, releasing the reservation on completion. Batch duration is the sum of the configured per-token costs for the work in the batch. These timing profiles are illustrative.
+
+The reactive allocator uses waiting queue depth and counts pending starts when it decides whether to add capacity. It can transfer an eligible GPU from a model with an empty queue. The old replica finishes its admitted work before the replacement begins loading. The simulator enforces minimum ready time, GPU capacity, and model-compatible routing.
+
 ## Development
 
 Ruff is the project linter. Install the development extra and run it from the repository root.
