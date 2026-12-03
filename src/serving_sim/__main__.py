@@ -1,5 +1,6 @@
 import argparse
 import json
+import logging
 import os
 import sys
 from dataclasses import asdict, replace
@@ -23,10 +24,16 @@ from serving_sim.experiments import (
     toy_predictor,
     validate_windows,
 )
+from serving_sim.logging_config import configure_logging
 from serving_sim.metrics import summarize
 from serving_sim.predictor import calibration
 from serving_sim.scenarios import SCENARIOS, periodic_allocator, scenario_for
 from serving_sim.simulator import simulate
+
+
+def _write_report(report: dict) -> None:
+    """Write a machine-readable report or JSONL record to stdout."""
+    sys.stdout.write(json.dumps(report, separators=(",", ":")) + "\n")
 
 
 def _replay(args: argparse.Namespace) -> None:
@@ -38,7 +45,7 @@ def _replay(args: argparse.Namespace) -> None:
         start_us=args.start_us,
         duration_us=args.duration_us,
     ):
-        print(json.dumps(asdict(record), separators=(",", ":")))
+        _write_report(asdict(record))
 
 
 def _run(args: argparse.Namespace) -> None:
@@ -76,7 +83,7 @@ def _run(args: argparse.Namespace) -> None:
     )
     result = simulate(scenario.trace, config, scenario.window, allocator, scheduler)
     overall, per_model = summarize(result.requests, result.events, scenario.window)
-    print(json.dumps({
+    _write_report({
         "scenario": args.scenario,
         "scheduler": args.scheduler,
         "seed": args.seed,
@@ -91,7 +98,7 @@ def _run(args: argparse.Namespace) -> None:
         "peak_kv_tokens": result.peak_kv_tokens,
         "requests": [asdict(request) for request in result.requests],
         "events": [asdict(event) for event in result.events],
-    }, separators=(",", ":")))
+    })
 
 
 def _compare(args: argparse.Namespace) -> None:
@@ -109,7 +116,7 @@ def _compare(args: argparse.Namespace) -> None:
     predictor = fit_predictor(config, traces["train"])
     prefixes = tuple(config.predictor.calibration_prefixes)
     windows = OmegaConf.to_container(config.data.windows, resolve=True)
-    print(json.dumps({
+    _write_report({
         "sources": dict(config.data.sources),
         "deadline_budget_us": config.data.deadline_budget_us,
         "tight_deadline_budget_us": config.data.tight_deadline_budget_us if config.data.mixed_deadlines else None,
@@ -128,7 +135,7 @@ def _compare(args: argparse.Namespace) -> None:
         "results": {
             name: score_scheduler(config, predictor, traces["test"], "test", name) for name in SCHEDULERS
         },
-    }, separators=(",", ":")))
+    })
 
 
 def _compare_allocation(args: argparse.Namespace) -> None:
@@ -149,17 +156,21 @@ def _compare_allocation(args: argparse.Namespace) -> None:
         for scheduler in ("fifo", "deadline")
         for allocator in ("reactive", "forecast")
     }
-    print(json.dumps({
+    _write_report({
         "split": args.split,
         "train_requests": len(training),
         "requests": [asdict(record.request) for record in trace],
         "experiment_config": OmegaConf.to_container(config, resolve=True),
         "results": results,
-    }, separators=(",", ":")))
+    })
 
 
 def main() -> None:
     """Parse command-line arguments and run the selected experiment command."""
+    try:
+        configure_logging()
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
     if sys.argv[1:2] == ["sweep"]:
         os.execv(sys.executable, [sys.executable, "-m", "serving_sim.sweep", *sys.argv[2:]])
 
@@ -204,6 +215,7 @@ def main() -> None:
     commands.add_parser("sweep", help="Run Hydra validation trials with saved configs and metrics")
     args = parser.parse_args()
     try:
+        logging.getLogger(__name__).debug("Running %s", args.command)
         args.run(args)
     except (OSError, OverflowError, ValueError, OmegaConfBaseException) as exc:
         args.parser.error(str(exc))

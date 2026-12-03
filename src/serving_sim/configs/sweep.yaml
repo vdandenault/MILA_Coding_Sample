@@ -3,6 +3,18 @@ defaults:
   - _self_
 
 hydra:
+  hydra_logging:
+    root:
+      level: ${oc.env:SERVING_SIM_LOG_LEVEL,INFO}
+    handlers:
+      console:
+        stream: ext://sys.stderr
+  job_logging:
+    root:
+      level: ${oc.env:SERVING_SIM_LOG_LEVEL,INFO}
+    handlers:
+      console:
+        stream: ext://sys.stderr
   job:
     chdir: false
   run:

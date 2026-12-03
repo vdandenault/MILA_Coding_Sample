@@ -13,6 +13,7 @@ from serving_sim.experiments import (
     score_scheduler,
     validate_windows,
 )
+from serving_sim.logging_config import configure_logging
 from serving_sim.tracking import log_mlflow_run, log_scalars
 
 
@@ -87,4 +88,8 @@ def run_sweep(config: DictConfig) -> None:
 
 
 if __name__ == "__main__":
+    try:
+        configure_logging()
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
     run_sweep()
