@@ -8,10 +8,12 @@ from itertools import count
 
 from serving_sim.allocator import (
     AllocationObservation,
+    AllocationPlan,
     Allocator,
     ReplicaObservation,
     RetireReplica,
     StartReplica,
+    action_fields,
 )
 from serving_sim.scheduler import (
     BatchChoice,
@@ -21,6 +23,7 @@ from serving_sim.scheduler import (
     Scheduler,
 )
 from serving_sim.schema import (
+    AllocationTick,
     Arrival,
     BatchAlternative,
     BatchStep,
@@ -92,6 +95,8 @@ class _Replica:
     ready_since_us: int = 0
     replacement_model: str | None = None
     busy: bool = False
+    ready_at_us: int = 0
+    busy_until_us: int = 0
     active: dict[str, _ActiveRequest] = field(default_factory=dict)
     kv_tokens: int = 0
     peak_kv_tokens: int = 0
@@ -129,6 +134,7 @@ class _Simulation:
         self.pending: list[tuple[int, _Priority, int, Callable[[], None]]] = []
         self.sequence = count()
         self.queues: dict[str, deque[ReplayRequest]] = {model: deque() for model in self.profiles}
+        self.recent_arrivals = dict.fromkeys(self.profiles, 0)
         self.replicas = {
             f"gpu-{index}": _Replica(
                 gpu_id=f"gpu-{index}", model_id=model, state="free" if model is None else "ready"
@@ -177,6 +183,7 @@ class _Simulation:
     def _arrive(self, record: ReplayRequest) -> None:
         request = record.request
         self.events.append(Arrival(self.now, request.request_id))
+        self.recent_arrivals[request.model_id] += 1
         profile = self.profiles[request.model_id]
         if request.prompt_tokens + profile.max_output_tokens > profile.kv_capacity_tokens:
             self.events.append(Rejection(self.now, request.request_id))
@@ -235,6 +242,7 @@ class _Simulation:
             if duration:
                 self._log_choice(replica.gpu_id, choice)
                 replica.busy = True
+                replica.busy_until_us = self.now + duration
                 self._schedule(
                     self.now + duration,
                     _Priority.BATCH,
@@ -298,11 +306,28 @@ class _Simulation:
                 ReplicaObservation(
                     replica.gpu_id, replica.state, replica.model_id,
                     replica.replacement_model, self._can_retire(replica),
+                    replica.ready_at_us, replica.busy_until_us,
+                    tuple(Progress(item.record.request, item.prefilled, item.generated)
+                          for item in replica.active.values()),
                 )
                 for replica in self.replicas.values()
             ),
+            now_us=self.now,
+            waiting={model: tuple(record.request for record in queue) for model, queue in self.queues.items()},
+            arrivals_since_tick=self.recent_arrivals.copy(),
+            arrival_cutoff_us=self.window.arrival_cutoff_us,
         )
-        action = self.allocator.choose(observation)
+        decision = self.allocator.choose(observation)
+        plan = decision if isinstance(decision, AllocationPlan) else None
+        action = plan.action if plan is not None else decision
+        kind, gpu_id, model_id = action_fields(action)
+        self.events.append(AllocationTick(
+            self.now, kind, gpu_id, model_id, observation.backlog, observation.arrivals_since_tick,
+            forecast_arrivals=plan.forecast_arrivals if plan else {},
+            forecast_end_us=plan.forecast_end_us if plan else None,
+            candidates=plan.candidates if plan else (),
+        ))
+        self.recent_arrivals = dict.fromkeys(self.profiles, 0)
         if isinstance(action, StartReplica):
             replica = self._action_replica(action.gpu_id)
             if replica.state != "free":
@@ -349,8 +374,9 @@ class _Simulation:
             raise ValueError(f"unknown model: {model}")
         replica.model_id = model
         self._transition(replica, "warming")
+        replica.ready_at_us = self.now + self.profiles[model].startup_us
         self._schedule(
-            self.now + self.profiles[model].startup_us, _Priority.READY, partial(self._ready, replica)
+            replica.ready_at_us, _Priority.READY, partial(self._ready, replica)
         )
 
     def _ready(self, replica: _Replica) -> None:

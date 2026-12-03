@@ -1,7 +1,8 @@
-from dataclasses import dataclass
-from typing import Protocol
+from dataclasses import dataclass, field
+from typing import Literal, Protocol
 
-from serving_sim.schema import ReplicaState
+from serving_sim.scheduler import Progress
+from serving_sim.schema import AllocationEstimate, ReplicaState, Request
 
 
 @dataclass(frozen=True)
@@ -11,12 +12,19 @@ class ReplicaObservation:
     model_id: str | None
     replacement_model: str | None
     can_retire: bool
+    ready_at_us: int = 0
+    busy_until_us: int = 0
+    active: tuple[Progress, ...] = ()
 
 
 @dataclass(frozen=True)
 class AllocationObservation:
     backlog: dict[str, int]
     replicas: tuple[ReplicaObservation, ...]
+    now_us: int = 0
+    waiting: dict[str, tuple[Request, ...]] = field(default_factory=dict)
+    arrivals_since_tick: dict[str, int] = field(default_factory=dict)
+    arrival_cutoff_us: int | None = None
 
 
 @dataclass(frozen=True)
@@ -34,8 +42,27 @@ class RetireReplica:
 AllocationAction = StartReplica | RetireReplica
 
 
+@dataclass(frozen=True)
+class AllocationPlan:
+    action: AllocationAction | None
+    forecast_arrivals: dict[str, float]
+    forecast_end_us: int
+    candidates: tuple[AllocationEstimate, ...]
+
+
+def action_fields(action: AllocationAction | None) -> tuple[
+    Literal["keep", "start", "retire", "swap"], str | None, str | None
+]:
+    if isinstance(action, StartReplica):
+        return "start", action.gpu_id, action.model_id
+    if isinstance(action, RetireReplica):
+        return ("swap" if action.replacement_model is not None else "retire",
+                action.gpu_id, action.replacement_model)
+    return "keep", None, None
+
+
 class Allocator(Protocol):
-    def choose(self, observation: AllocationObservation) -> AllocationAction | None:
+    def choose(self, observation: AllocationObservation) -> AllocationAction | AllocationPlan | None:
         """Choose one replica action using the current observation."""
 
 

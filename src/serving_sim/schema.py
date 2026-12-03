@@ -120,4 +120,33 @@ class ScheduleDecision:
     kind: Literal["schedule_decision"] = field(init=False, default="schedule_decision")
 
 
-Event = Arrival | FirstToken | Completion | Rejection | BatchStep | ReplicaStateChange | ScheduleDecision
+@dataclass(frozen=True)
+class AllocationEstimate:
+    action: Literal["keep", "start", "retire", "swap"]
+    gpu_id: str | None
+    model_id: str | None
+    predicted_misses: dict[str, int]
+    predicted_requests: dict[str, int]
+    excess_miss_rate: float
+    predicted_unserved: int
+    loading_gpu_us: int
+
+
+@dataclass(frozen=True)
+class AllocationTick:
+    time_us: int
+    action: Literal["keep", "start", "retire", "swap"]
+    gpu_id: str | None
+    model_id: str | None
+    backlog: dict[str, int]
+    arrivals_since_tick: dict[str, int]
+    forecast_arrivals: dict[str, float] = field(default_factory=dict)
+    forecast_end_us: int | None = None
+    candidates: tuple[AllocationEstimate, ...] = ()
+    kind: Literal["allocation_tick"] = field(init=False, default="allocation_tick")
+
+
+Event = (
+    Arrival | FirstToken | Completion | Rejection | BatchStep | ReplicaStateChange
+    | ScheduleDecision | AllocationTick
+)

@@ -8,6 +8,7 @@ from pathlib import Path
 from omegaconf import OmegaConf
 from omegaconf.errors import OmegaConfBaseException
 
+from serving_sim.allocation_experiment import forecast_error, loading_gpu_seconds, score_allocation
 from serving_sim.azure import AZURE_FILES, read_azure
 from serving_sim.experiments import (
     AZURE_RAW_DIR,
@@ -24,7 +25,7 @@ from serving_sim.experiments import (
 )
 from serving_sim.metrics import summarize
 from serving_sim.predictor import calibration
-from serving_sim.scenarios import SCENARIOS, scenario_for
+from serving_sim.scenarios import SCENARIOS, periodic_allocator, scenario_for
 from serving_sim.simulator import simulate
 
 
@@ -44,6 +45,8 @@ def _run(args: argparse.Namespace) -> None:
     scenario = scenario_for(args.scenario, args.seed)
     config = scenario.config
     allocator = scenario.allocator
+    if args.allocator is not None and (args.scenario != "periodic" or args.fixed_placement):
+        raise ValueError("--allocator selects the policy for the periodic scenario")
     if args.fixed_placement:
         config = replace(config, initial_models=tuple(config.models))
         allocator = None
@@ -52,10 +55,12 @@ def _run(args: argparse.Namespace) -> None:
             config,
             models={model: replace(profile, startup_us=0) for model, profile in config.models.items()},
         )
+    if args.allocator == "forecast":
+        allocator = periodic_allocator(config)
     predictor = None
     scheduler_options = {}
     if args.scheduler in ("deadline", "deadline-static"):
-        if args.scenario == "scheduling":
+        if args.scenario in ("scheduling", "periodic"):
             predictor = toy_predictor()
             scheduler_options["max_wait_us"] = 10
         else:
@@ -77,7 +82,10 @@ def _run(args: argparse.Namespace) -> None:
         "seed": args.seed,
         "window": asdict(scenario.window),
         "config": asdict(config),
-        "allocator": asdict(allocator) if allocator else None,
+        "allocator": {key: value for key, value in asdict(allocator).items() if key != "_history"}
+        if allocator else None,
+        "loading_gpu_seconds": loading_gpu_seconds(result, scenario.window),
+        "forecast_error": forecast_error(result),
         "metrics": metrics_json(overall),
         "per_model": {model: metrics_json(metrics) for model, metrics in per_model.items()},
         "peak_kv_tokens": result.peak_kv_tokens,
@@ -123,6 +131,33 @@ def _compare(args: argparse.Namespace) -> None:
     }, separators=(",", ":")))
 
 
+def _compare_allocation(args: argparse.Namespace) -> None:
+    config = load_experiment_config(args.config)
+    if args.raw_dir is not None:
+        config.data.raw_dir = str(args.raw_dir)
+    if args.reactive_config is not None:
+        reactive = load_experiment_config(args.reactive_config)
+        config.allocation.backlog_threshold = reactive.allocation.backlog_threshold
+    validate_windows(config)
+    training = azure_split(config, "train")
+    trace = azure_split(config, args.split)
+    predictor = fit_predictor(config, training)
+    results = {
+        f"{scheduler}/{allocator}": score_allocation(
+            config, predictor, training, trace, args.split, scheduler, allocator, include_decisions=True
+        )
+        for scheduler in ("fifo", "deadline")
+        for allocator in ("reactive", "forecast")
+    }
+    print(json.dumps({
+        "split": args.split,
+        "train_requests": len(training),
+        "requests": [asdict(record.request) for record in trace],
+        "experiment_config": OmegaConf.to_container(config, resolve=True),
+        "results": results,
+    }, separators=(",", ":")))
+
+
 def main() -> None:
     """Parse command-line arguments and run the selected experiment command."""
     if sys.argv[1:2] == ["sweep"]:
@@ -145,6 +180,7 @@ def main() -> None:
     run.add_argument("--seed", type=int, default=0)
     run.add_argument("--zero-startup", action="store_true", help="Set all model startup times to zero")
     run.add_argument("--scheduler", choices=SCHEDULERS, default="fifo")
+    run.add_argument("--allocator", choices=("reactive", "forecast"), help="Choose the periodic scenario allocator")
     run.add_argument("--fixed-placement", action="store_true", help="Use one ready replica per model")
     run.add_argument("--explain", action="store_true", help="Log deadline scheduler batch alternatives")
     run.add_argument("--raw-dir", type=Path, default=AZURE_RAW_DIR)
@@ -157,6 +193,13 @@ def main() -> None:
     compare.add_argument("--max-wait-us", type=int)
     compare.add_argument("--mixed-deadlines", action="store_true", help="Give every fourth request a tighter deadline")
     compare.set_defaults(run=_compare, parser=compare)
+
+    allocation = commands.add_parser("compare-allocation", help="Compare four scheduler and allocator pairings")
+    allocation.add_argument("--config", type=Path, help="Load the selected forecast trial YAML")
+    allocation.add_argument("--reactive-config", type=Path, help="Read the backlog threshold from a reactive trial")
+    allocation.add_argument("--raw-dir", type=Path)
+    allocation.add_argument("--split", choices=("validation", "test"), default="test")
+    allocation.set_defaults(run=_compare_allocation, parser=allocation)
 
     commands.add_parser("sweep", help="Run Hydra validation trials with saved configs and metrics")
     args = parser.parse_args()

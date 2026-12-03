@@ -141,12 +141,9 @@ def score_scheduler(
     split: str, name: SchedulerName,
 ) -> dict:
     """Evaluate one scheduler with the placement and window held fixed."""
-    simulation = OmegaConf.to_container(config.simulation, resolve=True)
-    simulation["models"] = {model: ModelProfile(**profile) for model, profile in simulation["models"].items()}
-    simulation["initial_models"] = tuple(simulation["initial_models"])
     window = RunWindow(config.data.windows[split].duration_us, config.data.drain_us)
     scheduler = scheduler_for(name, predictor, config.scheduler.risk_budget, config.scheduler.max_wait_us)
-    result = simulate(trace, SimulationConfig(**simulation), window, scheduler=scheduler)
+    result = simulate(trace, simulation_config(config), window, scheduler=scheduler)
     overall, by_model = summarize(result.requests, result.events, window)
     by_length = metrics_by_length(result, trace, window, tuple(config.report.output_length_boundaries))
     return {
@@ -155,3 +152,11 @@ def score_scheduler(
         "by_output_length": {group: metrics_json(metrics) for group, metrics in by_length.items()},
         "peak_kv_tokens": result.peak_kv_tokens,
     }
+
+
+def simulation_config(config: DictConfig) -> SimulationConfig:
+    """Convert the experiment YAML into simulator profiles."""
+    simulation = OmegaConf.to_container(config.simulation, resolve=True)
+    simulation["models"] = {model: ModelProfile(**profile) for model, profile in simulation["models"].items()}
+    simulation["initial_models"] = tuple(simulation["initial_models"])
+    return SimulationConfig(**simulation)

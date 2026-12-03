@@ -6,6 +6,7 @@ from hydra import main as hydra_main
 from hydra.core.hydra_config import HydraConfig
 from omegaconf import DictConfig, OmegaConf
 
+from serving_sim.allocation_experiment import score_allocation
 from serving_sim.experiments import (
     azure_split,
     fit_predictor,
@@ -22,11 +23,17 @@ def run_sweep(config: DictConfig) -> None:
     training = azure_split(config, "train")
     validation = azure_split(config, "validation")
     predictor = fit_predictor(config, training)
-    metrics = score_scheduler(config, predictor, validation, "validation", config.scheduler.name)
+    if config.allocation.tune:
+        metrics = score_allocation(
+            config, predictor, training, validation, "validation", config.scheduler.name, config.allocation.name
+        )
+    else:
+        metrics = score_scheduler(config, predictor, validation, "validation", config.scheduler.name)
     output = Path(HydraConfig.get().runtime.output_dir)
     OmegaConf.save(config, output / "resolved_config.yaml", resolve=True)
     report = {
         "scheduler": config.scheduler.name,
+        "allocator": config.allocation.name if config.allocation.tune else None,
         "split": "validation",
         "train_requests": len(training),
         "objective": metrics["overall"]["deadline_miss_rate"],
@@ -39,6 +46,7 @@ def run_sweep(config: DictConfig) -> None:
         "validation/p95_ttft_us": overall["ttft"]["p95_us"],
         "validation/p95_end_to_end_us": overall["end_to_end"]["p95_us"],
         "validation/unfinished": overall["unfinished"],
+        "validation/loading_gpu_seconds": metrics.get("loading_gpu_seconds"),
     }
     scheduler_params = {
         "risk_budget": config.scheduler.risk_budget,
@@ -52,12 +60,20 @@ def run_sweep(config: DictConfig) -> None:
         }, step=0)
     logger = logging.getLogger(__name__)
     if config.tracking.mlflow:
+        allocation_params = {}
+        if config.allocation.tune:
+            allocation_params = {
+                key: config.allocation[key]
+                for key in ("name", "mode", "horizon_ticks", "lookback_ticks", "period_ticks",
+                            "max_miss_rate", "backlog_threshold")
+            }
         run_id = log_mlflow_run(
             directory=Path(config.tracking.mlflow_directory),
             experiment_name=config.tracking.mlflow_experiment,
             output=output,
             params={
                 **scheduler_params,
+                **allocation_params,
                 "scheduler": config.scheduler.name,
                 "mixed_deadlines": config.data.mixed_deadlines,
                 "prompt_boundaries": str(list(config.predictor.prompt_boundaries)),

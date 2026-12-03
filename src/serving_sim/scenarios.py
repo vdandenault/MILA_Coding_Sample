@@ -2,11 +2,12 @@ from dataclasses import dataclass
 from typing import Literal, get_args
 
 from serving_sim.allocator import ReactiveAllocator
+from serving_sim.forecast import ForecastAllocator, ServiceEstimate
 from serving_sim.schema import ReplayRequest, Request, RunWindow
 from serving_sim.simulator import ModelProfile, SimulationConfig
 from serving_sim.workloads import WORKLOAD_WINDOW, Pattern, synthetic_trace
 
-SCENARIOS = ("single", "swap", "scale", "scheduling", *get_args(Pattern))
+SCENARIOS = ("single", "swap", "scale", "scheduling", "periodic", *get_args(Pattern))
 
 
 @dataclass(frozen=True)
@@ -17,7 +18,9 @@ class Scenario:
     allocator: ReactiveAllocator | None = None
 
 
-def scenario_for(name: Literal["single", "swap", "scale", "scheduling"] | Pattern, seed: int) -> Scenario:
+def scenario_for(
+    name: Literal["single", "swap", "scale", "scheduling", "periodic"] | Pattern, seed: int
+) -> Scenario:
     """Build a hand-checkable or seeded offline experiment."""
     small = ModelProfile(0, 1, 2, 16, 4)
     large = ModelProfile(4, 1, 2, 16, 4)
@@ -52,6 +55,28 @@ def scenario_for(name: Literal["single", "swap", "scale", "scheduling"] | Patter
             ReplayRequest(Request("urgent", "small", 0, 1, 5), 1),
         )
         return Scenario(trace, RunWindow(1, 20), SimulationConfig({"small": small}, ("small",), 2, 1))
+    if name == "periodic":
+        trace = tuple(
+            ReplayRequest(
+                request=Request(
+                    request_id=label,
+                    model_id=model,
+                    arrival_us=arrival,
+                    prompt_tokens=1,
+                    deadline_us=arrival + 4,
+                ),
+                output_tokens=1,
+            )
+            for label, model, arrival in (
+                ("initial", "small", 0), ("first-pulse", "large", 3),
+                ("between-pulses", "small", 9), ("second-pulse", "large", 23),
+            )
+        )
+        return Scenario(
+            trace, RunWindow(24, 8),
+            SimulationConfig({"small": small, "large": large}, ("small",), 2, 1),
+            ReactiveAllocator(),
+        )
     return Scenario(
         synthetic_trace(name, seed),
         WORKLOAD_WINDOW,
@@ -67,3 +92,14 @@ def scenario_for(name: Literal["single", "swap", "scale", "scheduling"] | Patter
         ),
         ReactiveAllocator(backlog_threshold=3),
     )
+
+
+def periodic_allocator(setup: SimulationConfig) -> ForecastAllocator:
+    """Use the periodic fixture's one-token service and 20-tick period."""
+    services = {
+        model: ServiceEstimate(
+            profile.startup_us, profile.prefill_us_per_token, profile.decode_us_per_token, 1, 1, 0
+        )
+        for model, profile in setup.models.items()
+    }
+    return ForecastAllocator(services, setup.control_interval_us, 6, 1, 4, mode="seasonal", period_ticks=20)

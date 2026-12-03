@@ -42,6 +42,19 @@ predictor:
   min_bucket_samples: 8
   calibration_prefixes: [0, 16, 64, 256]
 
+allocation:
+  tune: false
+  name: forecast
+  initial_models: [small, null]
+  startup_us: {small: 400000, large: 900000}
+  min_ready_us: 500000
+  backlog_threshold: 3
+  horizon_ticks: 20
+  lookback_ticks: 5
+  mode: recent
+  period_ticks: 0
+  max_miss_rate: 0.05
+
 report:
   output_length_boundaries: [32, 128]
 
