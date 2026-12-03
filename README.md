@@ -167,7 +167,47 @@ serving-sim sweep -m tracking.tensorboard=true scheduler.risk_budget=0.05,0.1
 tensorboard --logdir data/runs
 ```
 
+## Compare replica allocators
+
+The `periodic` fixture has one GPU and two models. The first large-model pulse arrives at 3 μs and the second at 23 μs. The seasonal forecaster uses the observed first pulse and a configured 20-tick period. The expected outcome is one late request with the forecast allocator and two with the reactive allocator.
+
+```sh
+mkdir -p data/replay
+serving-sim run periodic --allocator reactive > data/replay/periodic-reactive.json
+serving-sim run periodic --allocator forecast > data/replay/periodic-forecast.json
+```
+
+For Azure, tune on validation first. The forecast sweep varies the horizon and recent arrival window. The reactive sweep varies the backlog threshold. Add `tracking.mlflow=true` to either sweep to log trials locally.
+
+```sh
+serving-sim sweep -m allocation.tune=true allocation.name=forecast \
+  allocation.horizon_ticks=10,20 allocation.lookback_ticks=3,5
+serving-sim sweep -m allocation.tune=true allocation.name=reactive \
+  allocation.backlog_threshold=2,3,5
+```
+
+Each sweep saves trial configs and scores under `data/runs/`. To evaluate the default settings on held-out Azure traffic, run:
+
+```sh
+serving-sim compare-allocation > data/replay/allocation-test.json
+```
+
+Choose the trial with the lowest validation `objective` in each sweep's `metrics.json`. Use lower `metrics.loading_gpu_seconds` to break ties. Pass the two selected configs before opening the test window.
+
+```sh
+serving-sim compare-allocation \
+  --config path/to/forecast/resolved_config.yaml \
+  --reactive-config path/to/reactive/resolved_config.yaml \
+  > data/replay/allocation-test.json
+```
+
+The reactive trial supplies its backlog threshold. All four pairings share the same data, timing profiles, initial placement, and scheduler parameters. Use `--split validation` to inspect these pairings before evaluating the test window.
+
+The planner estimates per-model deadline misses for keeping, starting, retiring, or swapping one replica and replans after each action. It carries forward pending loads and drains, using average service work from a fixed-placement training rollout for each scheduler. Future arrivals use the configured deadline budget. The queue estimate treats GPUs as independent servers and approximates batching and drain time. The report includes decision scores, replica transitions, request outcomes by ID, forecast error, and measured simulated GPU-seconds spent warming.
+
 ## Development
+
+Set `SERVING_SIM_LOG_LEVEL` to `DEBUG`, `INFO`, `WARNING`, `ERROR`, or `CRITICAL` for CLI and sweep diagnostics. The default is `INFO`. Console logs go to stderr, and JSON and JSONL reports go to stdout. Hydra also saves a log in each trial directory.
 
 Ruff is the project linter. Install the development extra and run it from the repository root.
 
