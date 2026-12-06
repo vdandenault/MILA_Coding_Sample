@@ -1,10 +1,10 @@
 {
-  "sweep": "results/step-05/runs/sweep",
+  "sweep": "results/runs/sweep",
   "startup_runs": [
-    "results/step-05/runs/serial",
-    "results/step-05/runs/serial-repeat"
+    "results/runs/serial",
+    "results/runs/serial-repeat"
   ],
-  "holdout": "results/step-05/runs/holdout-batch",
+  "holdout": "results/runs/holdout-batch",
   "profiles": {
     "small": {
       "startup_us": 33740482,

@@ -60,7 +60,7 @@ done
 | Code | 16,803,695 |
 | Conversation | 27,303,999 |
 
-The `data/` directory holds local inputs and scratch runs. Portable experiment results are checked in under [`results/`](results/step-05/README.md).
+The `data/` directory holds local inputs and scratch runs. Portable experiment results are checked in under [`results/`](results/README.md).
 
 ### Build a replay
 
@@ -265,10 +265,10 @@ Collect a second run with disjoint prompt and output length pairs to validate si
 
 ```sh
 python -m serving_sim.calibration \
-    --sweep results/step-05/runs/sweep \
-    --holdout results/step-05/runs/holdout-batch \
-    --startup-run results/step-05/runs/serial \
-    --startup-run results/step-05/runs/serial-repeat \
+    --sweep results/runs/sweep \
+    --holdout results/runs/holdout-batch \
+    --startup-run results/runs/serial \
+    --startup-run results/runs/serial-repeat \
     --azure-dir data/raw/azure-llm-2024 \
     --output data/calibration/timing-report.json
 ```

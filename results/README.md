@@ -1,6 +1,6 @@
-# Step 5 results
+# Experiment results
 
-The [handoff](../../NEXT_STEPS.MD#step-5--calibrate-on-one-gpu) summarizes the results and the next experiment.
+The [handoff](../NEXT_STEPS.MD) summarizes the results and the next experiment.
 
 ## Reports
 
@@ -30,13 +30,13 @@ Install the CPU package with `python -m pip install -e .` to regenerate the timi
 ```sh
 mkdir -p data/calibration
 python -m serving_sim.calibration \
-    --sweep results/step-05/runs/sweep \
-    --holdout results/step-05/runs/holdout-batch \
-    --startup-run results/step-05/runs/serial \
-    --startup-run results/step-05/runs/serial-repeat \
+    --sweep results/runs/sweep \
+    --holdout results/runs/holdout-batch \
+    --startup-run results/runs/serial \
+    --startup-run results/runs/serial-repeat \
     --output data/calibration/batch-timing-report.json
 ```
 
-To reproduce the extended allocator report, download both CSVs from the [Azure trace release](../../README.md#download-azure-llm-inference-trace-2024). Add `--azure-dir data/raw/azure-llm-2024 --extended-azure` to the command and use a new output file. The original workspace used the first 1 MiB of each CSV, trimmed to complete lines. Those prefixes cover all configured train and test windows.
+To reproduce the extended allocator report, download both CSVs from the [Azure trace release](../README.md#download-azure-llm-inference-trace-2024). Add `--azure-dir data/raw/azure-llm-2024 --extended-azure` to the command and use a new output file. The original workspace used the first 1 MiB of each CSV, trimmed to complete lines. Those prefixes cover all configured train and test windows.
 
-Install the [benchmark extra](../../README.md#start-single-gpu-calibration) and fetch the model snapshots before running vLLM on a new host. The resolved configs pin the model and tokenizer commits. Use `results/step-06/` for the next experiment's selected runs and reports, and `data/` for local work in progress.
+Install the [benchmark extra](../README.md#start-single-gpu-calibration) and fetch the model snapshots before running vLLM on a new host. The resolved configs pin the model and tokenizer commits. Add future runs under `runs/` and reports under `reports/`. Use `data/` for local work in progress.
