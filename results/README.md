@@ -2,6 +2,24 @@
 
 The [handoff](../NEXT_STEPS.MD) summarizes the results and the next experiment.
 
+## Step 4 and 5 visualizations
+
+Open the [results walkthrough](visualizations/index.html) to watch the animation and inspect the five figures. Use the individual SVG files in `visualizations/figures/` and the [MP4](visualizations/serving-results.mp4) as standalone web assets.
+
+To regenerate the figures and the Manim Community animation from the repository root with `uv`, run:
+
+```sh
+uv run --no-project --python 3.12 --with-editable . --with matplotlib==3.11.2 \
+    python results/visualizations/render_figures.py --png-dir build/result-figures
+uv run --no-project --python 3.12 --with-editable . --with manim==0.22.1 \
+    manim -r 1920,1080 --fps 30 --media_dir build/manim \
+    results/visualizations/animate.py ServingResults
+cp build/manim/videos/animate/1080p30/ServingResults.mp4 \
+    results/visualizations/serving-results.mp4
+```
+
+The SVGs use the saved reports and the CPU-only periodic fixture. Rendering the video also requires the system dependencies for [Manim Community](https://github.com/ManimCommunity/manim/#installation). The video uses Georgia and Arial.
+
 ## Reports
 
 | File | Contents |

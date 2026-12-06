@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deadline-aware LLM serving · Steps 4 and 5</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --page: #090e17;
+    --frame: #0e1420;
+    --ink: #edf2f9;
+    --muted: #aabbd0;
+    --rule: #2b394d;
+    --blue: #78baff;
+    --gold: #ffd581;
+    font: 17px/1.55 system-ui, sans-serif;
+    color: var(--ink);
+    background: var(--page);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  main { width: min(100% - 36px, 1060px); margin-inline: auto; padding: 56px 0 74px; }
+  h1, h2 { font: 400 clamp(2rem, 4.8vw, 4.4rem)/1.08 Georgia, serif; margin: .26em 0 .36em; }
+  h1 { max-width: 16ch; }
+  h2 { font-size: clamp(1.85rem, 3.8vw, 2.85rem); }
+  p { max-width: 74ch; margin: 0 0 1rem; }
+  .kicker { color: var(--blue); font-size: .76rem; letter-spacing: .14em; font-weight: 650; }
+  .summary { font-size: clamp(1rem, 2vw, 1.24rem); color: var(--muted); max-width: 59ch; }
+  nav { display: flex; flex-wrap: wrap; gap: .5rem 1.2rem; margin: 1.6rem 0 2.1rem; }
+  a { color: var(--blue); text-underline-offset: .18em; }
+  a:focus-visible { outline: 2px solid var(--gold); outline-offset: 5px; }
+  video, img { display: block; width: 100%; aspect-ratio: 16 / 9; background: var(--frame); }
+  video { border: 1px solid var(--rule); }
+  .meta { display: flex; flex-wrap: wrap; gap: .3rem 1rem; color: var(--muted); font-size: .84rem; margin-top: .75rem; }
+  section { border-top: 1px solid var(--rule); margin-top: 3.25rem; padding-top: 2.1rem; }
+  figure { margin: 1.8rem 0 2.3rem; }
+  figure img { border: 1px solid var(--rule); }
+  figcaption { display: grid; grid-template-columns: 1fr auto; align-items: start; gap: .75rem 1.5rem; margin-top: .75rem; }
+  figcaption p { margin: 0; color: var(--muted); font-size: .92rem; }
+  .asset { white-space: nowrap; font-size: .83rem; }
+  footer { border-top: 1px solid var(--rule); padding-top: 1.4rem; font-size: .86rem; color: var(--muted); }
+  @media (max-width: 560px) {
+    main { padding-top: 32px; }
+    figcaption { grid-template-columns: 1fr; gap: .3rem; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="kicker">EXPERIMENT RESULTS · STEPS 4 AND 5</p>
+    <h1>Deadline-aware LLM serving</h1>
+    <p class="summary">Follow a request through a model swap, then see what changed when the simulator learned the timing of a real GPU.</p>
+    <nav aria-label="Results">
+      <a href="#simulation">Step 4 · CPU simulation</a>
+      <a href="#calibration">Step 5 · GPU calibration</a>
+      <a href="#replay">Step 5 · Calibrated replay</a>
+    </nav>
+    <video controls playsinline preload="metadata" poster="figures/periodic-preload.svg" aria-label="Animated results walkthrough">
+      <source src="serving-results.mp4" type="video/mp4">
+      <a href="serving-results.mp4">Open the animated walkthrough</a>
+    </video>
+    <div class="meta">
+      <span>Silent animation with on-screen labels</span>
+      <a href="serving-results.mp4">Open MP4</a>
+    </div>
+  </header>
+
+  <section id="simulation" aria-labelledby="simulation-title">
+    <p class="kicker">STEP 4 · CPU SIMULATION</p>
+    <h2 id="simulation-title">What can forecasting improve?</h2>
+    <p>The reactive allocator starts loading when it sees queued work. The forecast allocator can start before the next request if it expects demand. The periodic fixture isolates that decision. The Azure replay tests the policies against a real arrival trace using baseline simulator timings.</p>
+    <figure>
+      <img src="figures/periodic-preload.svg" loading="lazy" alt="At the second burst, the forecast allocator starts loading at 17 microseconds and finishes the request at 26, before its deadline of 27. The reactive allocator starts loading at arrival at 23 and finishes at 30.">
+      <figcaption>
+        <p>The first large-model request supplies the seasonal signal. For the second one, forecast loading finishes at 21 µs, two microseconds before arrival. Reactive loading finishes exactly at the 27 µs deadline, leaving the request’s execution still to do.</p>
+        <a class="asset" href="figures/periodic-preload.svg">Open SVG</a>
+      </figcaption>
+    </figure>
+    <figure>
+      <img src="figures/baseline-tradeoff.svg" loading="lazy" alt="Under FIFO, the overall miss rate falls from 51.9 to 48.1 percent. Under deadline-aware scheduling, overall misses fall from 50.6 to 46.5 percent, small-model misses fall from 56.2 to zero, and large-model misses rise from 46.6 to 79.4 percent.">
+      <figcaption>
+        <p>With deadline-aware scheduling, forecast allocation delivered 18 more on-time requests overall. It delivered 104 more for the small model and 86 fewer for the large model. The small and large groups contained 185 and 262 requests respectively.</p>
+        <a class="asset" href="figures/baseline-tradeoff.svg">Open SVG</a>
+      </figcaption>
+    </figure>
+  </section>
+
+  <section id="calibration" aria-labelledby="calibration-title">
+    <p class="kicker">STEP 5 · GPU CALIBRATION</p>
+    <h2 id="calibration-title">What changes when timing is measured?</h2>
+    <p>Both Qwen models ran and swapped in both directions on one NVIDIA RTX PRO 4000 Blackwell. The timing fit used 252 calibration requests. It charges the serial cost for the first decoder in each iteration and a fitted marginal cost for each additional decoder.</p>
+    <figure>
+      <img src="figures/batch-timing.svg" loading="lazy" alt="At offered concurrency four the linear and batch-aware median absolute errors are 245.4 and 7.7 percent for 1.5B, and 211.8 and 5.5 percent for 7B. The error axis is logarithmic.">
+      <figcaption>
+        <p>Validation used 168 fresh requests. Both timing models were close at concurrency one. At four, the batch-aware fit kept median absolute group completion-time error below 8% for each model. These are medians across workload groups, with validation through concurrency four.</p>
+        <a class="asset" href="figures/batch-timing.svg">Open SVG</a>
+      </figcaption>
+    </figure>
+    <figure>
+      <img src="figures/startup-timescale.svg" loading="lazy" alt="Measured process-launch-to-readiness samples span 33.1 to 35.9 seconds for 1.5B and 35.0 to 38.6 for 7B. Both ranges extend beyond the 15-second short replay plus drain and its 2-second deadline budget.">
+      <figcaption>
+        <p>With calibrated startup times, the original 10-second arrival window plus its 5-second drain ends before a newly started worker can get ready. The independently held-out 1.5B → 7B swap took 40.2 seconds live and 35.9 seconds in simulation.</p>
+        <a class="asset" href="figures/startup-timescale.svg">Open SVG</a>
+      </figcaption>
+    </figure>
+  </section>
+
+  <section id="replay" aria-labelledby="replay-title">
+    <p class="kicker">STEP 5 · CALIBRATED REPLAY</p>
+    <h2 id="replay-title">Did forecasting still help?</h2>
+    <p>The next 60 seconds of the Azure trace gave the calibrated simulator time to complete a startup. It used the original 2-second request deadlines and replayed only requests within the GPU calibration’s 2,048-token context limit.</p>
+    <figure>
+      <img src="figures/calibrated-replay.svg" loading="lazy" alt="Reactive and forecast allocation each yield 64 on-time requests under FIFO and 30 under deadline-aware scheduling, out of 1,661 requests. All 923 requests for the 7B model miss the deadline in every pairing.">
+      <figcaption>
+        <p>The overall misses include requests that completed late and requests still unfinished at run end. The policies tied within each scheduler at all three tested startup settings. These outcomes come from a calibrated simulator replay. The live GPU runs supplied timing measurements.</p>
+        <a class="asset" href="figures/calibrated-replay.svg">Open SVG</a>
+      </figcaption>
+    </figure>
+  </section>
+
+  <footer>
+    <a href="../README.md">Experiment files and reproduction</a>
+    <span aria-hidden="true"> · </span>
+    <a href="https://github.com/ManimCommunity/manim/">Manim Community</a>
+  </footer>
+</main>
+</body>
+</html>
