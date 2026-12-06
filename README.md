@@ -235,6 +235,30 @@ Prefer keyword arguments at call sites when they make the call clearer. Keep par
 
 See [PLAN.MD](PLAN.MD) for the implementation milestones and criteria for moving from simulation to hardware.
 
+### Start single-GPU calibration
+
+On a Linux host with a dedicated NVIDIA GPU, install the benchmark extra in a fresh virtual environment. Match the host driver and vLLM wheel using the [vLLM 0.11.2 GPU installation guide](https://docs.vllm.ai/en/v0.11.2/getting_started/installation/gpu/). The benchmark uses physical GPU index 0 by default. Set `--gpu` to the index shown by `nvidia-smi` if needed.
+
+```sh
+python -m pip install -e '.[benchmark]'
+serving-sim-benchmark download --model small --output data/calibration/fetch-small
+serving-sim-benchmark run --model small --output data/calibration/smoke-small
+```
+
+After the 1.5B smoke run, fetch the 7B weights and run both models on the same device.
+
+```sh
+serving-sim-benchmark download --model large --output data/calibration/fetch-large
+serving-sim-benchmark run --output data/calibration/serial-both
+```
+
+The [default config](src/serving_sim/configs/benchmark.yaml) pins the model and tokenizer commits, BF16, and a 2,048-token context limit. It starts each model at least twice and switches in both directions without overlapping replicas. Each launch includes a warmup and a prompt/output length grid at concurrency one. To change settings, edit a copy of the YAML and pass `--config path/to/config.yaml`. To repeat a run, pass its saved `config.yaml` and use a new output directory. Set `filesystem_cache` to the observed condition for that run, such as `warm` after reading the local weights. The default records it as `unknown`. The default uses eager execution and gives each launch a fresh vLLM cache directory.
+
+- `downloads.jsonl` records snapshot fetch durations separately. A fetch can reuse files already present in the Hugging Face cache. The benchmark resolves local snapshots before timing worker startup.
+- `environment.json` records the GPU and software versions. `measurements.jsonl` records process launch to readiness, GPU release, and swap time from the start of shutdown through the next model becoming ready. Readiness includes localhost polling and model identity verification.
+- Request rows contain raw token counts, client end-to-end time, and vLLM's TTFT, prefill, and decode measurements. Decode time per token uses the tokens emitted after the first token. `memory-*.jsonl` records sampled device-wide memory use, including vLLM's reserved KV cache. The sampled maximum can miss short spikes. [vLLM 0.11.2 metrics](https://docs.vllm.ai/en/v0.11.2/design/metrics/)
+- `vllm-*.log` contains the server output for each launch. The run keeps completed records and logs if a later launch or request fails.
+
 ## Evaluation
 
 1. **Isolate both decisions.** Compare the two schedulers with a fixed per-model placement and the two allocation policies with FCFS scheduling. Then run all four pairings on steady traffic, predictable bursts, and bursts that overlap across models.
