@@ -33,6 +33,7 @@ class BatchObservation:
     chunk_tokens: int
     prefill_us_per_token: int
     decode_us_per_token: int
+    decode_us_per_extra_token: int | None = None
 
     def fits(self, request: Request) -> bool:
         """Check the reservation independently of realized output length."""
@@ -41,7 +42,11 @@ class BatchObservation:
     def duration(self, plan: BatchPlan) -> int:
         """Compute the deterministic duration used by all schedulers."""
         chunk = plan.prefill[1] if plan.prefill is not None else 0
-        return chunk * self.prefill_us_per_token + len(plan.decode) * self.decode_us_per_token
+        decode_count = len(plan.decode)
+        decode_us = decode_count * self.decode_us_per_token
+        if decode_count and self.decode_us_per_extra_token is not None:
+            decode_us = self.decode_us_per_token + (decode_count - 1) * self.decode_us_per_extra_token
+        return chunk * self.prefill_us_per_token + decode_us
 
 
 @dataclass(frozen=True)

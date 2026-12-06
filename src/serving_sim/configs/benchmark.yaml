@@ -13,6 +13,7 @@ dtype: bfloat16
 context_limit: 2048
 gpu_memory_utilization: 0.90
 filesystem_cache: unknown
+prewarm_weights: false
 enforce_eager: true
 startup_timeout_s: 600
 request_timeout_s: 120
@@ -20,6 +21,7 @@ memory_sample_ms: 50
 prompt: Write a short description of a mountain trail and the plants along it.
 prompt_tokens: [128, 512, 1024]
 output_tokens: [16, 64]
+concurrency: [1]
 warmup_requests: 1
 repeats: 3
 seed: 0

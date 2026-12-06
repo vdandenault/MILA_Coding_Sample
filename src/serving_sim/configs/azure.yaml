@@ -19,12 +19,14 @@ simulation:
       startup_us: 0
       prefill_us_per_token: 20
       decode_us_per_token: 250
+      decode_us_per_extra_token: null
       kv_capacity_tokens: 32768
       max_output_tokens: 2048
     large:
       startup_us: 0
       prefill_us_per_token: 20
       decode_us_per_token: 260
+      decode_us_per_extra_token: null
       kv_capacity_tokens: 32768
       max_output_tokens: 2048
   initial_models: [small, large]

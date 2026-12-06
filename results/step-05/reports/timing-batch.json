@@ -1,0 +1,1096 @@
+{
+  "sweep": "results/step-05/runs/sweep",
+  "startup_runs": [
+    "results/step-05/runs/serial",
+    "results/step-05/runs/serial-repeat"
+  ],
+  "holdout": "results/step-05/runs/holdout-batch",
+  "profiles": {
+    "small": {
+      "startup_us": 33740482,
+      "prefill_us_per_token": 33,
+      "decode_us_per_token": 13956,
+      "kv_capacity_tokens": 673408,
+      "max_output_tokens": 64,
+      "decode_us_per_extra_token": 135
+    },
+    "large": {
+      "startup_us": 35907657,
+      "prefill_us_per_token": 132,
+      "decode_us_per_token": 26396,
+      "kv_capacity_tokens": 121280,
+      "max_output_tokens": 64,
+      "decode_us_per_extra_token": 0
+    }
+  },
+  "fit": {
+    "prefill": "Through-origin least squares on serial request prefill time and prompt tokens",
+    "decode": "Median serial engine decode time per token after the first token",
+    "batch_decode": "Nonnegative marginal cost fitted to calibration group completion times",
+    "startup": "Median measured time from worker process launch to readiness",
+    "holdout": "Client group completion compared with simultaneous-arrival FIFO simulation"
+  },
+  "startup_samples_us": {
+    "small": [
+      35942341,
+      33740482,
+      33440679,
+      33125112,
+      34913253,
+      33848632,
+      33297544
+    ],
+    "large": [
+      37056223,
+      38646209,
+      35724945,
+      35907657,
+      34954239
+    ]
+  },
+  "holdout_groups": [
+    {
+      "model": "large",
+      "prompt_tokens": 192,
+      "output_tokens": 20,
+      "offered_concurrency": 1,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 20
+      },
+      "live_group_completion_s": 0.5392666439292952,
+      "simulated_group_completion_s": 0.553264,
+      "error_s": 0.013997356070704736,
+      "relative_error": 0.025956280122788326
+    },
+    {
+      "model": "large",
+      "prompt_tokens": 192,
+      "output_tokens": 20,
+      "offered_concurrency": 2,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 19
+      },
+      "live_group_completion_s": 0.5849322244757786,
+      "simulated_group_completion_s": 0.605004,
+      "error_s": 0.020071775524221347,
+      "relative_error": 0.034314702942225224
+    },
+    {
+      "model": "large",
+      "prompt_tokens": 192,
+      "output_tokens": 20,
+      "offered_concurrency": 4,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 17
+      },
+      "live_group_completion_s": 0.6405371320433915,
+      "simulated_group_completion_s": 0.708484,
+      "error_s": 0.06794686795660854,
+      "relative_error": 0.1060779532637706
+    },
+    {
+      "model": "large",
+      "prompt_tokens": 192,
+      "output_tokens": 40,
+      "offered_concurrency": 1,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 40
+      },
+      "live_group_completion_s": 1.0687649759929627,
+      "simulated_group_completion_s": 1.081184,
+      "error_s": 0.012419024007037205,
+      "relative_error": 0.011619976595414723
+    },
+    {
+      "model": "large",
+      "prompt_tokens": 192,
+      "output_tokens": 40,
+      "offered_concurrency": 2,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 39
+      },
+      "live_group_completion_s": 1.109623045893386,
+      "simulated_group_completion_s": 1.132924,
+      "error_s": 0.023300954106614036,
+      "relative_error": 0.020998981764887407
+    },
+    {
+      "model": "large",
+      "prompt_tokens": 192,
+      "output_tokens": 40,
+      "offered_concurrency": 4,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 37
+      },
+      "live_group_completion_s": 1.1736232434632257,
+      "simulated_group_completion_s": 1.236404,
+      "error_s": 0.0627807565367744,
+      "relative_error": 0.053493109382799615
+    },
+    {
+      "model": "large",
+      "prompt_tokens": 640,
+      "output_tokens": 20,
+      "offered_concurrency": 1,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 20
+      },
+      "live_group_completion_s": 0.5996284824796021,
+      "simulated_group_completion_s": 0.6124,
+      "error_s": 0.012771517520397957,
+      "relative_error": 0.021299050818241298
+    },
+    {
+      "model": "large",
+      "prompt_tokens": 640,
+      "output_tokens": 20,
+      "offered_concurrency": 2,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 19
+      },
+      "live_group_completion_s": 0.7082445946289226,
+      "simulated_group_completion_s": 0.723276,
+      "error_s": 0.015031405371077389,
+      "relative_error": 0.02122346641975141
+    },
+    {
+      "model": "large",
+      "prompt_tokens": 640,
+      "output_tokens": 20,
+      "offered_concurrency": 4,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 17
+      },
+      "live_group_completion_s": 0.8868485760176554,
+      "simulated_group_completion_s": 0.945028,
+      "error_s": 0.05817942398234455,
+      "relative_error": 0.06560243265383144
+    },
+    {
+      "model": "large",
+      "prompt_tokens": 640,
+      "output_tokens": 40,
+      "offered_concurrency": 1,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 40
+      },
+      "live_group_completion_s": 1.1290500544710085,
+      "simulated_group_completion_s": 1.14032,
+      "error_s": 0.01126994552899152,
+      "relative_error": 0.009981794415901078
+    },
+    {
+      "model": "large",
+      "prompt_tokens": 640,
+      "output_tokens": 40,
+      "offered_concurrency": 2,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 39
+      },
+      "live_group_completion_s": 1.2410155395045877,
+      "simulated_group_completion_s": 1.251196,
+      "error_s": 0.010180460495412325,
+      "relative_error": 0.008203330394618874
+    },
+    {
+      "model": "large",
+      "prompt_tokens": 640,
+      "output_tokens": 40,
+      "offered_concurrency": 4,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 37
+      },
+      "live_group_completion_s": 1.4212643335340545,
+      "simulated_group_completion_s": 1.472948,
+      "error_s": 0.051683666465945466,
+      "relative_error": 0.03636457008488428
+    },
+    {
+      "model": "large",
+      "prompt_tokens": 896,
+      "output_tokens": 20,
+      "offered_concurrency": 1,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 20
+      },
+      "live_group_completion_s": 0.6304067849414423,
+      "simulated_group_completion_s": 0.646192,
+      "error_s": 0.015785215058557678,
+      "relative_error": 0.025039729006127283
+    },
+    {
+      "model": "large",
+      "prompt_tokens": 896,
+      "output_tokens": 20,
+      "offered_concurrency": 2,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 19
+      },
+      "live_group_completion_s": 0.7723319869255647,
+      "simulated_group_completion_s": 0.79086,
+      "error_s": 0.0185280130744353,
+      "relative_error": 0.023989700527865074
+    },
+    {
+      "model": "large",
+      "prompt_tokens": 896,
+      "output_tokens": 20,
+      "offered_concurrency": 4,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 17
+      },
+      "live_group_completion_s": 1.0216212440282106,
+      "simulated_group_completion_s": 1.080196,
+      "error_s": 0.058574755971789294,
+      "relative_error": 0.05733509978789344
+    },
+    {
+      "model": "large",
+      "prompt_tokens": 896,
+      "output_tokens": 40,
+      "offered_concurrency": 1,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 40
+      },
+      "live_group_completion_s": 1.1637923519592732,
+      "simulated_group_completion_s": 1.174112,
+      "error_s": 0.010319648040726825,
+      "relative_error": 0.008867258857092025
+    },
+    {
+      "model": "large",
+      "prompt_tokens": 896,
+      "output_tokens": 40,
+      "offered_concurrency": 2,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 39
+      },
+      "live_group_completion_s": 1.2809585485374555,
+      "simulated_group_completion_s": 1.31878,
+      "error_s": 0.037821451462544564,
+      "relative_error": 0.02952589801264647
+    },
+    {
+      "model": "large",
+      "prompt_tokens": 896,
+      "output_tokens": 40,
+      "offered_concurrency": 4,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 37
+      },
+      "live_group_completion_s": 1.5517212271224707,
+      "simulated_group_completion_s": 1.608116,
+      "error_s": 0.056394772877529364,
+      "relative_error": 0.03634336625149381
+    },
+    {
+      "model": "small",
+      "prompt_tokens": 192,
+      "output_tokens": 20,
+      "offered_concurrency": 1,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 20
+      },
+      "live_group_completion_s": 0.28705651860218495,
+      "simulated_group_completion_s": 0.285456,
+      "error_s": -0.0016005186021849638,
+      "relative_error": -0.005575621867006024
+    },
+    {
+      "model": "small",
+      "prompt_tokens": 192,
+      "output_tokens": 20,
+      "offered_concurrency": 2,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 19
+      },
+      "live_group_completion_s": 0.3223890010267496,
+      "simulated_group_completion_s": 0.308313,
+      "error_s": -0.014076001026749607,
+      "relative_error": -0.043661542366272225
+    },
+    {
+      "model": "small",
+      "prompt_tokens": 192,
+      "output_tokens": 20,
+      "offered_concurrency": 4,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 17
+      },
+      "live_group_completion_s": 0.3299323651008308,
+      "simulated_group_completion_s": 0.354027,
+      "error_s": 0.024094634899169187,
+      "relative_error": 0.07302901275479783
+    },
+    {
+      "model": "small",
+      "prompt_tokens": 192,
+      "output_tokens": 40,
+      "offered_concurrency": 1,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 40
+      },
+      "live_group_completion_s": 0.5602256895508617,
+      "simulated_group_completion_s": 0.564576,
+      "error_s": 0.0043503104491382505,
+      "relative_error": 0.007765281975244541
+    },
+    {
+      "model": "small",
+      "prompt_tokens": 192,
+      "output_tokens": 40,
+      "offered_concurrency": 2,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 39
+      },
+      "live_group_completion_s": 0.6045016184216365,
+      "simulated_group_completion_s": 0.590133,
+      "error_s": -0.014368618421636503,
+      "relative_error": -0.02376936303190254
+    },
+    {
+      "model": "small",
+      "prompt_tokens": 192,
+      "output_tokens": 40,
+      "offered_concurrency": 4,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 37
+      },
+      "live_group_completion_s": 0.6228755505289882,
+      "simulated_group_completion_s": 0.641247,
+      "error_s": 0.01837144947101177,
+      "relative_error": 0.02949457472750293
+    },
+    {
+      "model": "small",
+      "prompt_tokens": 640,
+      "output_tokens": 20,
+      "offered_concurrency": 1,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 20
+      },
+      "live_group_completion_s": 0.28650395292788744,
+      "simulated_group_completion_s": 0.30024,
+      "error_s": 0.013736047072112567,
+      "relative_error": 0.04794365638497807
+    },
+    {
+      "model": "small",
+      "prompt_tokens": 640,
+      "output_tokens": 20,
+      "offered_concurrency": 2,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 19
+      },
+      "live_group_completion_s": 0.33109866140875965,
+      "simulated_group_completion_s": 0.337881,
+      "error_s": 0.006782338591240333,
+      "relative_error": 0.02048434313320029
+    },
+    {
+      "model": "small",
+      "prompt_tokens": 640,
+      "output_tokens": 20,
+      "offered_concurrency": 4,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 17
+      },
+      "live_group_completion_s": 0.3707974045537412,
+      "simulated_group_completion_s": 0.413163,
+      "error_s": 0.042365595446258786,
+      "relative_error": 0.11425537214114605
+    },
+    {
+      "model": "small",
+      "prompt_tokens": 640,
+      "output_tokens": 40,
+      "offered_concurrency": 1,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 40
+      },
+      "live_group_completion_s": 0.5655361610697582,
+      "simulated_group_completion_s": 0.57936,
+      "error_s": 0.01382383893024175,
+      "relative_error": 0.02444377545034931
+    },
+    {
+      "model": "small",
+      "prompt_tokens": 640,
+      "output_tokens": 40,
+      "offered_concurrency": 2,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 39
+      },
+      "live_group_completion_s": 0.6227900905068964,
+      "simulated_group_completion_s": 0.619701,
+      "error_s": -0.0030890905068964303,
+      "relative_error": -0.004960082946056804
+    },
+    {
+      "model": "small",
+      "prompt_tokens": 640,
+      "output_tokens": 40,
+      "offered_concurrency": 4,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 37
+      },
+      "live_group_completion_s": 0.6721093551022932,
+      "simulated_group_completion_s": 0.700383,
+      "error_s": 0.028273644897706784,
+      "relative_error": 0.04206703073401443
+    },
+    {
+      "model": "small",
+      "prompt_tokens": 896,
+      "output_tokens": 20,
+      "offered_concurrency": 1,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 20
+      },
+      "live_group_completion_s": 0.29956826788838953,
+      "simulated_group_completion_s": 0.308688,
+      "error_s": 0.00911973211161049,
+      "relative_error": 0.030442917655778678
+    },
+    {
+      "model": "small",
+      "prompt_tokens": 896,
+      "output_tokens": 20,
+      "offered_concurrency": 2,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 19
+      },
+      "live_group_completion_s": 0.3547219098545611,
+      "simulated_group_completion_s": 0.354777,
+      "error_s": 5.509014543891855e-05,
+      "relative_error": 0.00015530516697292806
+    },
+    {
+      "model": "small",
+      "prompt_tokens": 896,
+      "output_tokens": 20,
+      "offered_concurrency": 4,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 17
+      },
+      "live_group_completion_s": 0.3918451004428789,
+      "simulated_group_completion_s": 0.446955,
+      "error_s": 0.05510989955712109,
+      "relative_error": 0.1406420534411013
+    },
+    {
+      "model": "small",
+      "prompt_tokens": 896,
+      "output_tokens": 40,
+      "offered_concurrency": 1,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 40
+      },
+      "live_group_completion_s": 0.5810971800237894,
+      "simulated_group_completion_s": 0.587808,
+      "error_s": 0.006710819976210591,
+      "relative_error": 0.011548533028392701
+    },
+    {
+      "model": "small",
+      "prompt_tokens": 896,
+      "output_tokens": 40,
+      "offered_concurrency": 2,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 39
+      },
+      "live_group_completion_s": 0.6402838020585477,
+      "simulated_group_completion_s": 0.636597,
+      "error_s": -0.0036868020585477668,
+      "relative_error": -0.0057580748516431225
+    },
+    {
+      "model": "small",
+      "prompt_tokens": 896,
+      "output_tokens": 40,
+      "offered_concurrency": 4,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 37
+      },
+      "live_group_completion_s": 0.6786418486153707,
+      "simulated_group_completion_s": 0.734175,
+      "error_s": 0.05553315138462933,
+      "relative_error": 0.08182983630899468
+    }
+  ],
+  "linear_baseline_holdout_groups": [
+    {
+      "model": "large",
+      "prompt_tokens": 192,
+      "output_tokens": 20,
+      "offered_concurrency": 1,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 20
+      },
+      "live_group_completion_s": 0.5392666439292952,
+      "simulated_group_completion_s": 0.553264,
+      "error_s": 0.013997356070704736,
+      "relative_error": 0.025956280122788326
+    },
+    {
+      "model": "large",
+      "prompt_tokens": 192,
+      "output_tokens": 20,
+      "offered_concurrency": 2,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 19
+      },
+      "live_group_completion_s": 0.5849322244757786,
+      "simulated_group_completion_s": 1.106528,
+      "error_s": 0.5215957755242213,
+      "relative_error": 0.8917200210531742
+    },
+    {
+      "model": "large",
+      "prompt_tokens": 192,
+      "output_tokens": 20,
+      "offered_concurrency": 4,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 17
+      },
+      "live_group_completion_s": 0.6405371320433915,
+      "simulated_group_completion_s": 2.213056,
+      "error_s": 1.5725188679566084,
+      "relative_error": 2.4550003259609348
+    },
+    {
+      "model": "large",
+      "prompt_tokens": 192,
+      "output_tokens": 40,
+      "offered_concurrency": 1,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 40
+      },
+      "live_group_completion_s": 1.0687649759929627,
+      "simulated_group_completion_s": 1.081184,
+      "error_s": 0.012419024007037205,
+      "relative_error": 0.011619976595414723
+    },
+    {
+      "model": "large",
+      "prompt_tokens": 192,
+      "output_tokens": 40,
+      "offered_concurrency": 2,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 39
+      },
+      "live_group_completion_s": 1.109623045893386,
+      "simulated_group_completion_s": 2.162368,
+      "error_s": 1.0527449541066138,
+      "relative_error": 0.9487410684220441
+    },
+    {
+      "model": "large",
+      "prompt_tokens": 192,
+      "output_tokens": 40,
+      "offered_concurrency": 4,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 37
+      },
+      "live_group_completion_s": 1.1736232434632257,
+      "simulated_group_completion_s": 4.324736,
+      "error_s": 3.151112756536774,
+      "relative_error": 2.6849440602745793
+    },
+    {
+      "model": "large",
+      "prompt_tokens": 640,
+      "output_tokens": 20,
+      "offered_concurrency": 1,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 20
+      },
+      "live_group_completion_s": 0.5996284824796021,
+      "simulated_group_completion_s": 0.6124,
+      "error_s": 0.012771517520397957,
+      "relative_error": 0.021299050818241298
+    },
+    {
+      "model": "large",
+      "prompt_tokens": 640,
+      "output_tokens": 20,
+      "offered_concurrency": 2,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 19
+      },
+      "live_group_completion_s": 0.7082445946289226,
+      "simulated_group_completion_s": 1.2248,
+      "error_s": 0.5165554053710775,
+      "relative_error": 0.7293460610761474
+    },
+    {
+      "model": "large",
+      "prompt_tokens": 640,
+      "output_tokens": 20,
+      "offered_concurrency": 4,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 17
+      },
+      "live_group_completion_s": 0.8868485760176554,
+      "simulated_group_completion_s": 2.4496,
+      "error_s": 1.5627514239823448,
+      "relative_error": 1.7621400837105627
+    },
+    {
+      "model": "large",
+      "prompt_tokens": 640,
+      "output_tokens": 40,
+      "offered_concurrency": 1,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 40
+      },
+      "live_group_completion_s": 1.1290500544710085,
+      "simulated_group_completion_s": 1.14032,
+      "error_s": 0.01126994552899152,
+      "relative_error": 0.009981794415901078
+    },
+    {
+      "model": "large",
+      "prompt_tokens": 640,
+      "output_tokens": 40,
+      "offered_concurrency": 2,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 39
+      },
+      "live_group_completion_s": 1.2410155395045877,
+      "simulated_group_completion_s": 2.28064,
+      "error_s": 1.0396244604954124,
+      "relative_error": 0.8377207435375302
+    },
+    {
+      "model": "large",
+      "prompt_tokens": 640,
+      "output_tokens": 40,
+      "offered_concurrency": 4,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 37
+      },
+      "live_group_completion_s": 1.4212643335340545,
+      "simulated_group_completion_s": 4.56128,
+      "error_s": 3.1400156664659455,
+      "relative_error": 2.2093115210019505
+    },
+    {
+      "model": "large",
+      "prompt_tokens": 896,
+      "output_tokens": 20,
+      "offered_concurrency": 1,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 20
+      },
+      "live_group_completion_s": 0.6304067849414423,
+      "simulated_group_completion_s": 0.646192,
+      "error_s": 0.015785215058557678,
+      "relative_error": 0.025039729006127283
+    },
+    {
+      "model": "large",
+      "prompt_tokens": 896,
+      "output_tokens": 20,
+      "offered_concurrency": 2,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 19
+      },
+      "live_group_completion_s": 0.7723319869255647,
+      "simulated_group_completion_s": 1.292384,
+      "error_s": 0.5200520130744353,
+      "relative_error": 0.673352938733789
+    },
+    {
+      "model": "large",
+      "prompt_tokens": 896,
+      "output_tokens": 20,
+      "offered_concurrency": 4,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 17
+      },
+      "live_group_completion_s": 1.0216212440282106,
+      "simulated_group_completion_s": 2.584768,
+      "error_s": 1.5631467559717893,
+      "relative_error": 1.5300648504609848
+    },
+    {
+      "model": "large",
+      "prompt_tokens": 896,
+      "output_tokens": 40,
+      "offered_concurrency": 1,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 40
+      },
+      "live_group_completion_s": 1.1637923519592732,
+      "simulated_group_completion_s": 1.174112,
+      "error_s": 0.010319648040726825,
+      "relative_error": 0.008867258857092025
+    },
+    {
+      "model": "large",
+      "prompt_tokens": 896,
+      "output_tokens": 40,
+      "offered_concurrency": 2,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 39
+      },
+      "live_group_completion_s": 1.2809585485374555,
+      "simulated_group_completion_s": 2.348224,
+      "error_s": 1.0672654514625446,
+      "relative_error": 0.8331771958437713
+    },
+    {
+      "model": "large",
+      "prompt_tokens": 896,
+      "output_tokens": 40,
+      "offered_concurrency": 4,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 37
+      },
+      "live_group_completion_s": 1.5517212271224707,
+      "simulated_group_completion_s": 4.696448,
+      "error_s": 3.1447267728775294,
+      "relative_error": 2.0266054996934892
+    },
+    {
+      "model": "small",
+      "prompt_tokens": 192,
+      "output_tokens": 20,
+      "offered_concurrency": 1,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 20
+      },
+      "live_group_completion_s": 0.28705651860218495,
+      "simulated_group_completion_s": 0.285456,
+      "error_s": -0.0016005186021849638,
+      "relative_error": -0.005575621867006024
+    },
+    {
+      "model": "small",
+      "prompt_tokens": 192,
+      "output_tokens": 20,
+      "offered_concurrency": 2,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 19
+      },
+      "live_group_completion_s": 0.3223890010267496,
+      "simulated_group_completion_s": 0.570912,
+      "error_s": 0.24852299897325036,
+      "relative_error": 0.770879273739955
+    },
+    {
+      "model": "small",
+      "prompt_tokens": 192,
+      "output_tokens": 20,
+      "offered_concurrency": 4,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 17
+      },
+      "live_group_completion_s": 0.3299323651008308,
+      "simulated_group_completion_s": 1.141824,
+      "error_s": 0.8118916348991692,
+      "relative_error": 2.4607820292230094
+    },
+    {
+      "model": "small",
+      "prompt_tokens": 192,
+      "output_tokens": 40,
+      "offered_concurrency": 1,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 40
+      },
+      "live_group_completion_s": 0.5602256895508617,
+      "simulated_group_completion_s": 0.564576,
+      "error_s": 0.0043503104491382505,
+      "relative_error": 0.007765281975244541
+    },
+    {
+      "model": "small",
+      "prompt_tokens": 192,
+      "output_tokens": 40,
+      "offered_concurrency": 2,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 39
+      },
+      "live_group_completion_s": 0.6045016184216365,
+      "simulated_group_completion_s": 1.129152,
+      "error_s": 0.5246503815783634,
+      "relative_error": 0.8679056690505379
+    },
+    {
+      "model": "small",
+      "prompt_tokens": 192,
+      "output_tokens": 40,
+      "offered_concurrency": 4,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 37
+      },
+      "live_group_completion_s": 0.6228755505289882,
+      "simulated_group_completion_s": 2.258304,
+      "error_s": 1.6354284494710116,
+      "relative_error": 2.625610281350897
+    },
+    {
+      "model": "small",
+      "prompt_tokens": 640,
+      "output_tokens": 20,
+      "offered_concurrency": 1,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 20
+      },
+      "live_group_completion_s": 0.28650395292788744,
+      "simulated_group_completion_s": 0.30024,
+      "error_s": 0.013736047072112567,
+      "relative_error": 0.04794365638497807
+    },
+    {
+      "model": "small",
+      "prompt_tokens": 640,
+      "output_tokens": 20,
+      "offered_concurrency": 2,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 19
+      },
+      "live_group_completion_s": 0.33109866140875965,
+      "simulated_group_completion_s": 0.60048,
+      "error_s": 0.26938133859124036,
+      "relative_error": 0.8135983922286963
+    },
+    {
+      "model": "small",
+      "prompt_tokens": 640,
+      "output_tokens": 20,
+      "offered_concurrency": 4,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 17
+      },
+      "live_group_completion_s": 0.3707974045537412,
+      "simulated_group_completion_s": 1.20096,
+      "error_s": 0.8301625954462588,
+      "relative_error": 2.2388576221167695
+    },
+    {
+      "model": "small",
+      "prompt_tokens": 640,
+      "output_tokens": 40,
+      "offered_concurrency": 1,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 40
+      },
+      "live_group_completion_s": 0.5655361610697582,
+      "simulated_group_completion_s": 0.57936,
+      "error_s": 0.01382383893024175,
+      "relative_error": 0.02444377545034931
+    },
+    {
+      "model": "small",
+      "prompt_tokens": 640,
+      "output_tokens": 40,
+      "offered_concurrency": 2,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 39
+      },
+      "live_group_completion_s": 0.6227900905068964,
+      "simulated_group_completion_s": 1.15872,
+      "error_s": 0.5359299094931036,
+      "relative_error": 0.8605305666583484
+    },
+    {
+      "model": "small",
+      "prompt_tokens": 640,
+      "output_tokens": 40,
+      "offered_concurrency": 4,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 37
+      },
+      "live_group_completion_s": 0.6721093551022932,
+      "simulated_group_completion_s": 2.31744,
+      "error_s": 1.6453306448977068,
+      "relative_error": 2.4480103310677648
+    },
+    {
+      "model": "small",
+      "prompt_tokens": 896,
+      "output_tokens": 20,
+      "offered_concurrency": 1,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 20
+      },
+      "live_group_completion_s": 0.29956826788838953,
+      "simulated_group_completion_s": 0.308688,
+      "error_s": 0.00911973211161049,
+      "relative_error": 0.030442917655778678
+    },
+    {
+      "model": "small",
+      "prompt_tokens": 896,
+      "output_tokens": 20,
+      "offered_concurrency": 2,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 19
+      },
+      "live_group_completion_s": 0.3547219098545611,
+      "simulated_group_completion_s": 0.617376,
+      "error_s": 0.26265409014543895,
+      "relative_error": 0.7404507103977008
+    },
+    {
+      "model": "small",
+      "prompt_tokens": 896,
+      "output_tokens": 20,
+      "offered_concurrency": 4,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 17
+      },
+      "live_group_completion_s": 0.3918451004428789,
+      "simulated_group_completion_s": 1.234752,
+      "error_s": 0.8429068995571212,
+      "relative_error": 2.151122723250678
+    },
+    {
+      "model": "small",
+      "prompt_tokens": 896,
+      "output_tokens": 40,
+      "offered_concurrency": 1,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 40
+      },
+      "live_group_completion_s": 0.5810971800237894,
+      "simulated_group_completion_s": 0.587808,
+      "error_s": 0.006710819976210591,
+      "relative_error": 0.011548533028392701
+    },
+    {
+      "model": "small",
+      "prompt_tokens": 896,
+      "output_tokens": 40,
+      "offered_concurrency": 2,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 39
+      },
+      "live_group_completion_s": 0.6402838020585477,
+      "simulated_group_completion_s": 1.175616,
+      "error_s": 0.5353321979414523,
+      "relative_error": 0.8360858047952013
+    },
+    {
+      "model": "small",
+      "prompt_tokens": 896,
+      "output_tokens": 40,
+      "offered_concurrency": 4,
+      "simulated_decode_iterations_by_batch_size": {
+        "1": 2,
+        "2": 2,
+        "3": 2,
+        "4": 37
+      },
+      "live_group_completion_s": 0.6786418486153707,
+      "simulated_group_completion_s": 2.351232,
+      "error_s": 1.6725901513846293,
+      "relative_error": 2.464613926767419
+    }
+  ],
+  "holdout_swaps": [
+    {
+      "from": "small",
+      "to": "large",
+      "live_swap_to_ready_s": 40.24117781105451,
+      "simulated_swap_to_ready_s": 35.907657,
+      "error_s": -4.3335208110545125
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+vllm_version: 0.11.2
+models:
+  small:
+    repo: Qwen/Qwen2.5-1.5B-Instruct
+    revision: 989aa7980e4cf806f80c7fef2b1adb7bc71aa306
+    tokenizer_revision: 989aa7980e4cf806f80c7fef2b1adb7bc71aa306
+  large:
+    repo: Qwen/Qwen2.5-7B-Instruct
+    revision: a09a35458c702b33eeacc393d103063234e8bc28
+    tokenizer_revision: a09a35458c702b33eeacc393d103063234e8bc28
+sequence:
+- small
+- large
+dtype: bfloat16
+context_limit: 2048
+gpu_memory_utilization: 0.9
+filesystem_cache: weights_read_before_launch
+prewarm_weights: true
+enforce_eager: true
+startup_timeout_s: 600
+request_timeout_s: 120
+memory_sample_ms: 50
+prompt: Write a short description of a mountain trail and the plants along it.
+prompt_tokens:
+- 192
+- 640
+- 896
+output_tokens:
+- 20
+- 40
+concurrency:
+- 1
+- 2
+- 4
+warmup_requests: 1
+repeats: 2
+seed: 0

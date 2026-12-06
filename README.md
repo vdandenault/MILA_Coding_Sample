@@ -60,7 +60,7 @@ done
 | Code | 16,803,695 |
 | Conversation | 27,303,999 |
 
-The entire `data/` directory is Git-ignored.
+The `data/` directory holds local inputs and scratch runs. Portable experiment results are checked in under [`results/`](results/step-05/README.md).
 
 ### Build a replay
 
@@ -258,6 +258,20 @@ The [default config](src/serving_sim/configs/benchmark.yaml) pins the model and 
 - `environment.json` records the GPU and software versions. `measurements.jsonl` records process launch to readiness, GPU release, and swap time from the start of shutdown through the next model becoming ready. Readiness includes localhost polling and model identity verification.
 - Request rows contain raw token counts, client end-to-end time, and vLLM's TTFT, prefill, and decode measurements. Decode time per token uses the tokens emitted after the first token. `memory-*.jsonl` records sampled device-wide memory use, including vLLM's reserved KV cache. The sampled maximum can miss short spikes. [vLLM 0.11.2 metrics](https://docs.vllm.ai/en/v0.11.2/design/metrics/)
 - `vllm-*.log` contains the server output for each launch. The run keeps completed records and logs if a later launch or request fails.
+
+Set `concurrency: [1, 2, 4]` to add synchronized request groups to the prompt and output grid. Each group uses the same token lengths for every request. Its measurement row contains client latency per request, group completion time, and sums of the engine histogram timings. Concurrency is the number of submitted requests. Actual vLLM batches can vary between engine iterations. Set `prewarm_weights: true` to read local weight shards before every launch, outside the startup timer. The readiness rows record this read and whether the CUDA compilation cache directory already contained entries.
+
+Collect a second run with disjoint prompt and output length pairs to validate simulator timing. The calibration command fits the serial token costs and uses concurrent groups to fit the marginal cost of each extra decoder in an iteration. The report compares both timing models against the same held-out groups and checks swap readiness. Additional startup measurements can be supplied with `--startup-run`. Pass `--azure-dir` to include the Step 4 baseline and startup sensitivity cases on the original test window. Add `--extended-azure` to replay the next 60 seconds of in-context Azure requests with the measured startup range and the original deadline budget.
+
+```sh
+python -m serving_sim.calibration \
+    --sweep results/step-05/runs/sweep \
+    --holdout results/step-05/runs/holdout-batch \
+    --startup-run results/step-05/runs/serial \
+    --startup-run results/step-05/runs/serial-repeat \
+    --azure-dir data/raw/azure-llm-2024 \
+    --output data/calibration/timing-report.json
+```
 
 ## Evaluation
 

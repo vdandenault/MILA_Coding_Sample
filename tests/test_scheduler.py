@@ -3,12 +3,26 @@ import unittest
 from serving_sim.experiments import scheduler_for, toy_predictor
 from serving_sim.predictor import LengthPredictor, calibration
 from serving_sim.scenarios import scenario_for
-from serving_sim.scheduler import BatchObservation, DeadlineScheduler, Progress
+from serving_sim.scheduler import (
+    BatchObservation,
+    BatchPlan,
+    DeadlineScheduler,
+    Progress,
+)
 from serving_sim.schema import Completion, ReplayRequest, Request, ScheduleDecision
 from serving_sim.simulator import simulate
 
 
 class SchedulerTests(unittest.TestCase):
+    def test_batch_duration_charges_marginal_cost_only_for_extra_decoders(self):
+        observation = BatchObservation(
+            now_us=0, active=(), waiting=(), kv_free_tokens=16, output_reserve_tokens=4,
+            chunk_tokens=4, prefill_us_per_token=2, decode_us_per_token=10, decode_us_per_extra_token=3,
+        )
+        self.assertEqual(observation.duration(BatchPlan(None, ("prefill", 4), ())), 8)
+        self.assertEqual(observation.duration(BatchPlan(None, None, ("first",))), 10)
+        self.assertEqual(observation.duration(BatchPlan(None, ("prefill", 4), ("first", "second"))), 21)
+
     def test_fixed_placement_fifo_and_edf(self):
         scenario = scenario_for("scheduling", seed=0)
         for name, urgent_completion in (("fifo", 9), ("edf", 5)):

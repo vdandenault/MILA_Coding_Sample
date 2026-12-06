@@ -47,10 +47,13 @@ class ModelProfile:
     decode_us_per_token: int
     kv_capacity_tokens: int
     max_output_tokens: int
+    decode_us_per_extra_token: int | None = None
 
     def __post_init__(self) -> None:
         if min(self.prefill_us_per_token, self.decode_us_per_token, self.kv_capacity_tokens) <= 0:
             raise ValueError("token timings and KV capacity must be positive")
+        if self.decode_us_per_extra_token is not None and self.decode_us_per_extra_token < 0:
+            raise ValueError("marginal decode cost must be nonnegative")
         if self.startup_us < 0 or not 0 <= self.max_output_tokens <= self.kv_capacity_tokens:
             raise ValueError("startup must be nonnegative and the output cap must fit in KV")
 
@@ -210,6 +213,7 @@ class _Simulation:
                 chunk_tokens=self.config.prefill_chunk_tokens,
                 prefill_us_per_token=profile.prefill_us_per_token,
                 decode_us_per_token=profile.decode_us_per_token,
+                decode_us_per_extra_token=profile.decode_us_per_extra_token,
             )
             choice = self.scheduler.choose(observation)
             plan = choice.plan

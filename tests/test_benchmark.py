@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from omegaconf import OmegaConf
 
-from serving_sim.benchmark import METRICS, load_config, measure_request
+from serving_sim.benchmark import METRICS, load_config, measure_group, measure_request
 
 
 def scrape(count: int, totals: tuple[float, ...]) -> bytes:
@@ -56,3 +56,17 @@ class BenchmarkTest(unittest.TestCase):
             self.assertRaisesRegex(ValueError, "expected one vLLM observation"),
         ):
             measure_request("http://localhost", "test", [1, 2], 3, load_config(None, None))
+
+    def test_group_uses_one_histogram_delta_for_all_requests(self):
+        before = scrape(3, (1.0, 0.75, 1.5))
+        after = scrape(5, (2.0, 1.25, 3.0))
+        with (
+            patch("serving_sim.benchmark.http", side_effect=[before, after]) as http,
+            patch("serving_sim.benchmark.request_completion", return_value=0.8) as request,
+        ):
+            result = measure_group("http://localhost", "test", [1, 2], 3, 2, load_config(None, None))
+        self.assertEqual(http.call_count, 2)
+        self.assertEqual(request.call_count, 2)
+        self.assertEqual(result["client_e2e_s_by_request"], [0.8, 0.8])
+        self.assertEqual(result["prefill_s_sum"], 0.5)
+        self.assertEqual(result["mean_decode_s_per_token"], 0.375)

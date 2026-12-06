@@ -1,4 +1,4 @@
-"""Measure serial vLLM requests and model swaps on one dedicated NVIDIA GPU."""
+"""Measure vLLM requests and model swaps on one dedicated NVIDIA GPU."""
 
 import argparse
 import importlib
@@ -18,7 +18,7 @@ from importlib.metadata import version
 from importlib.resources import files
 from itertools import product
 from pathlib import Path
-from threading import Event
+from threading import Barrier, Event
 from time import monotonic, sleep
 from types import ModuleType
 from urllib.error import URLError
@@ -44,7 +44,7 @@ class BenchmarkHost:
     output: Path
     nvml: ModuleType
     device: object
-    gpu_uuid: str
+    gpu_index: int
     port: int
     snapshots: dict[str, tuple[Path, Path, list[int]]]
 
@@ -64,7 +64,7 @@ def load_config(path: Path | None, model: str | None) -> DictConfig:
         for field in ("revision", "tokenizer_revision"):
             if not re.fullmatch(r"[0-9a-f]{40}", config.models[name][field]):
                 raise ValueError(f"{name}.{field} must be a full commit SHA")
-    for key in ("prompt_tokens", "output_tokens"):
+    for key in ("prompt_tokens", "output_tokens", "concurrency"):
         values = config[key]
         if not values or any(type(value) is not int or value <= 0 for value in values):
             raise ValueError(f"{key} must contain positive integers")
@@ -126,8 +126,9 @@ def histograms(metrics: bytes) -> dict[str, tuple[float, float]]:
             for key, name in METRICS.items()}
 
 
-def measure_request(base: str, model: str, prompt: list[int], output: int, config: DictConfig) -> dict:
-    before = histograms(http(base, "/metrics", config.request_timeout_s))
+def request_completion(
+    base: str, model: str, prompt: list[int], output: int, config: DictConfig,
+) -> float:
     started = monotonic()
     reply = json.loads(http(base, "/v1/completions", config.request_timeout_s, {
         "model": model, "prompt": prompt, "max_tokens": output, "ignore_eos": True,
@@ -137,22 +138,62 @@ def measure_request(base: str, model: str, prompt: list[int], output: int, confi
     usage = reply["usage"]
     if usage["prompt_tokens"] != len(prompt) or usage["completion_tokens"] != output:
         raise ValueError(f"vLLM returned unexpected token counts: {usage}")
-    # The API can finish sending the response just before the metrics exporter updates.
+    return client_s
+
+
+def timing_deltas(
+    base: str, before: dict[str, tuple[float, float]], expected: int,
+) -> dict[str, float]:
+    # Responses can finish before the metrics exporter updates.
     deadline = monotonic() + 5
     while True:
         after = histograms(http(base, "/metrics", 2))
         counts = [after[key][0] - before[key][0] for key in METRICS]
-        if all(count == 1 for count in counts):
+        if all(count == expected for count in counts):
             break
-        if any(count < 0 or count > 1 for count in counts) or monotonic() >= deadline:
-            raise ValueError(f"expected one vLLM observation per histogram, got {dict(zip(METRICS, counts))}")
+        if any(count < 0 or count > expected for count in counts) or monotonic() >= deadline:
+            target = "one" if expected == 1 else str(expected)
+            unit = "observation" if expected == 1 else "observations"
+            raise ValueError(f"expected {target} vLLM {unit} per histogram, got {dict(zip(METRICS, counts))}")
         sleep(0.05)
     timings = {key: after[key][1] - before[key][1] for key in METRICS}
     if any(not math.isfinite(value) or value < 0 for value in timings.values()):
         raise ValueError(f"invalid vLLM timing observations: {timings}")
+    return timings
+
+
+def measure_request(base: str, model: str, prompt: list[int], output: int, config: DictConfig) -> dict:
+    before = histograms(http(base, "/metrics", config.request_timeout_s))
+    client_s = request_completion(base, model, prompt, output, config)
+    timings = timing_deltas(base, before, 1)
     return {
         **timings, "client_e2e_s": client_s, "prompt_tokens": len(prompt), "output_tokens": output,
         "decode_s_per_token": timings["decode_s"] / (output - 1) if output > 1 else None,
+    }
+
+
+def measure_group(
+    base: str, model: str, prompt: list[int], output: int, concurrency: int, config: DictConfig,
+) -> dict:
+    before = histograms(http(base, "/metrics", config.request_timeout_s))
+    gate = Barrier(concurrency + 1)
+
+    def request() -> float:
+        gate.wait(timeout=config.request_timeout_s)
+        return request_completion(base, model, prompt, output, config)
+
+    with ThreadPoolExecutor(max_workers=concurrency) as executor:
+        pending = [executor.submit(request) for _ in range(concurrency)]
+        started = monotonic()
+        gate.wait(timeout=config.request_timeout_s)
+        client_times = [future.result() for future in pending]
+        group_s = monotonic() - started
+    totals = timing_deltas(base, before, concurrency)
+    return {
+        "concurrency": concurrency, "prompt_tokens": len(prompt), "output_tokens": output,
+        "client_e2e_s_by_request": client_times, "group_client_s": group_s,
+        **{f"{key}_sum": value for key, value in totals.items()},
+        "mean_decode_s_per_token": totals["decode_s"] / (concurrency * (output - 1)) if output > 1 else None,
     }
 
 
@@ -186,6 +227,11 @@ def wait_ready(process: subprocess.Popen, base: str, alias: str, deadline: float
     raise ValueError(f"vLLM failed to become ready (exit status {process.poll()}). See {log}")
 
 
+def read_kv_capacity(log: Path) -> int | None:
+    match = re.search(r"GPU KV cache size: ([0-9,]+) tokens", log.read_text())
+    return int(match[1].replace(",", "")) if match else None
+
+
 def sample_memory(nvml, device, stop: Event, interval: float, samples: list[tuple[float, int]]) -> None:
     while True:
         samples.append((monotonic(), nvml.nvmlDeviceGetMemoryInfo(device).used))
@@ -215,17 +261,26 @@ def run_trial(
         "--model", str(weights), "--tokenizer", str(tokenizer_path), "--served-model-name", alias,
         "--host", "127.0.0.1", "--port", str(host.port), "--dtype", config.dtype,
         "--max-model-len", str(config.context_limit), "--gpu-memory-utilization", str(config.gpu_memory_utilization),
-        "--tensor-parallel-size", "1", "--max-num-seqs", "1", "--no-enable-prefix-caching",
+        "--tensor-parallel-size", "1", "--max-num-seqs", str(max(config.concurrency)), "--no-enable-prefix-caching",
         "--generation-config", "vllm", "--seed", str(config.seed), "--load-format", "safetensors",
     ]
     if config.enforce_eager:
         command.append("--enforce-eager")
     env = {
-        **os.environ, "CUDA_VISIBLE_DEVICES": host.gpu_uuid, "HF_HUB_OFFLINE": "1",
+        # vLLM 0.11.2 parses visible device IDs as integers for NVML queries.
+        **os.environ, "CUDA_DEVICE_ORDER": "PCI_BUS_ID",
+        "CUDA_VISIBLE_DEVICES": str(host.gpu_index), "HF_HUB_OFFLINE": "1",
         "TRANSFORMERS_OFFLINE": "1", "VLLM_CACHE_ROOT": str((output / f"cache-{trial:02d}").resolve()),
     }
     records = output / "measurements.jsonl"
     base = f"http://127.0.0.1:{host.port}"
+    if config.prewarm_weights:
+        for shard in sorted(weights.glob("*.safetensors")):
+            with shard.open("rb") as stream:
+                while stream.read(8 * 1024 * 1024):
+                    pass
+    cuda_cache = Path(env.get("CUDA_CACHE_PATH", Path.home() / ".nv" / "ComputeCache"))
+    cuda_cache_present = cuda_cache.is_dir() and any(cuda_cache.iterdir())
     stop = Event()
     samples = []
     with ThreadPoolExecutor(max_workers=1) as executor:
@@ -240,17 +295,30 @@ def run_trial(
                     startup_s=ready - started,
                     swap_to_ready_s=ready - previous_retired_at
                     if previous_retired_at is not None and previous_model != name else None,
-                    filesystem_cache=config.filesystem_cache, engine_process="fresh",
+                    filesystem_cache=config.filesystem_cache, weights_read_before_launch=config.prewarm_weights,
+                    cuda_cache_path=str(cuda_cache), cuda_cache_present_before_launch=cuda_cache_present,
+                    cuda_cache_disabled=env.get("CUDA_CACHE_DISABLE") == "1", engine_process="fresh",
+                    kv_capacity_tokens=read_kv_capacity(log),
                     vllm_cache="fresh", enforce_eager=config.enforce_eager, command=command,
                 )
                 cases = list(product(config.prompt_tokens, config.output_tokens))
-                requests = [(True, *cases[0])] * config.warmup_requests
-                requests.extend((False, prompt, tokens) for prompt, tokens in cases for _ in range(config.repeats))
-                for index, (warmup, length, tokens) in enumerate(requests):
+                requests = [(True, *cases[0], 1)] * config.warmup_requests
+                requests.extend(
+                    (False, prompt, tokens, concurrency)
+                    for prompt, tokens, concurrency in product(config.prompt_tokens, config.output_tokens, config.concurrency)
+                    for _ in range(config.repeats)
+                )
+                for index, (warmup, length, tokens, concurrency) in enumerate(requests):
                     submitted = monotonic()
-                    row = measure_request(base, alias, prompt_ids[:length], tokens, config)
+                    if concurrency == 1:
+                        event = "request"
+                        row = measure_request(base, alias, prompt_ids[:length], tokens, config)
+                        row["concurrency"] = 1
+                    else:
+                        event = "group"
+                        row = measure_group(base, alias, prompt_ids[:length], tokens, concurrency, config)
                     write_record(
-                        records, event="request", trial=trial, model=name, index=index, warmup=warmup,
+                        records, event=event, trial=trial, model=name, index=index, warmup=warmup,
                         measurement_start_since_launch_s=submitted - started, **row,
                     )
                 retired_at = monotonic()
@@ -309,7 +377,7 @@ def benchmark(config: DictConfig, output: Path, gpu_index: int, port: int) -> No
             "gpu": nvml.nvmlDeviceGetName(device), "gpu_uuid": gpu_uuid, "gpu_index": gpu_index,
             "gpu_total_bytes": nvml.nvmlDeviceGetMemoryInfo(device).total, "port": port,
         }, indent=2) + "\n")
-        host = BenchmarkHost(output, nvml, device, gpu_uuid, port, snapshots)
+        host = BenchmarkHost(output, nvml, device, gpu_index, port, snapshots)
         previous = None
         for trial, name in enumerate(config.sequence, start=1):
             print(f"Launch {trial}/{len(config.sequence)} on GPU {gpu_index}: {name}", file=sys.stderr)

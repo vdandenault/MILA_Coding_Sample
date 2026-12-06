@@ -1,0 +1,1233 @@
+{
+  "train_requests": 1855,
+  "test_requests": 1661,
+  "calibration_context_limit": 2048,
+  "test_requests_beyond_calibration_context": {
+    "small": 706,
+    "large": 523
+  },
+  "out_of_context_requests_excluded": true,
+  "cases": {
+    "observed_min": {
+      "config": {
+        "data": {
+          "raw_dir": "data/raw/azure-llm-2024",
+          "sources": {
+            "code": "small",
+            "conversation": "large"
+          },
+          "windows": {
+            "train": {
+              "start_us": 0,
+              "duration_us": 60000000
+            },
+            "validation": {
+              "start_us": 60000000,
+              "duration_us": 20000000
+            },
+            "test": {
+              "start_us": 90000000,
+              "duration_us": 60000000
+            }
+          },
+          "drain_us": 5000000,
+          "deadline_budget_us": 2000000,
+          "tight_deadline_budget_us": 1000000,
+          "tight_deadline_every": 4,
+          "mixed_deadlines": false
+        },
+        "simulation": {
+          "models": {
+            "small": {
+              "startup_us": 0,
+              "prefill_us_per_token": 33,
+              "decode_us_per_token": 13956,
+              "decode_us_per_extra_token": 135,
+              "kv_capacity_tokens": 32768,
+              "max_output_tokens": 2048
+            },
+            "large": {
+              "startup_us": 0,
+              "prefill_us_per_token": 132,
+              "decode_us_per_token": 26396,
+              "decode_us_per_extra_token": 0,
+              "kv_capacity_tokens": 32768,
+              "max_output_tokens": 2048
+            }
+          },
+          "initial_models": [
+            "small",
+            "large"
+          ],
+          "prefill_chunk_tokens": 128,
+          "control_interval_us": 100000,
+          "min_ready_us": 0
+        },
+        "scheduler": {
+          "name": "deadline",
+          "risk_budget": 0.1,
+          "max_wait_us": 1000000
+        },
+        "predictor": {
+          "prompt_boundaries": [
+            64,
+            256,
+            1024,
+            4096,
+            16384
+          ],
+          "min_bucket_samples": 8,
+          "calibration_prefixes": [
+            0,
+            16,
+            64,
+            256
+          ]
+        },
+        "allocation": {
+          "tune": false,
+          "name": "forecast",
+          "initial_models": [
+            "small",
+            null
+          ],
+          "startup_us": {
+            "small": 33125112,
+            "large": 34954239
+          },
+          "min_ready_us": 500000,
+          "backlog_threshold": 2,
+          "horizon_ticks": 387,
+          "lookback_ticks": 5,
+          "mode": "recent",
+          "period_ticks": 0,
+          "max_miss_rate": 0.05
+        },
+        "report": {
+          "output_length_boundaries": [
+            32,
+            128
+          ]
+        },
+        "tracking": {
+          "tensorboard": false,
+          "mlflow": false,
+          "mlflow_directory": "data/runs/mlflow",
+          "mlflow_experiment": "serving-sim-validation"
+        }
+      },
+      "results": {
+        "fifo/reactive": {
+          "overall": {
+            "arrivals": 1661,
+            "on_time": 64,
+            "late": 530,
+            "rejected": 0,
+            "unfinished": 1067,
+            "ttft": {
+              "count": 606,
+              "p95_us": 51862816,
+              "p99_us": 56243209
+            },
+            "end_to_end": {
+              "count": 594,
+              "p95_us": 52399342,
+              "p99_us": 57146137
+            },
+            "deadline_miss_rate": 0.9614689945815773
+          },
+          "by_model": {
+            "small": {
+              "arrivals": 738,
+              "on_time": 64,
+              "late": 423,
+              "rejected": 0,
+              "unfinished": 251,
+              "ttft": {
+                "count": 492,
+                "p95_us": 20817191,
+                "p99_us": 21702607
+              },
+              "end_to_end": {
+                "count": 487,
+                "p95_us": 20932885,
+                "p99_us": 21803631
+              },
+              "deadline_miss_rate": 0.9132791327913279
+            },
+            "large": {
+              "arrivals": 923,
+              "on_time": 0,
+              "late": 107,
+              "rejected": 0,
+              "unfinished": 816,
+              "ttft": {
+                "count": 114,
+                "p95_us": 56543845,
+                "p99_us": 57383264
+              },
+              "end_to_end": {
+                "count": 107,
+                "p95_us": 57146137,
+                "p99_us": 57806573
+              },
+              "deadline_miss_rate": 1.0
+            }
+          },
+          "loading_gpu_seconds": 34.954239,
+          "forecast_error": {},
+          "service_fit": {}
+        },
+        "fifo/forecast": {
+          "overall": {
+            "arrivals": 1661,
+            "on_time": 64,
+            "late": 530,
+            "rejected": 0,
+            "unfinished": 1067,
+            "ttft": {
+              "count": 606,
+              "p95_us": 51862816,
+              "p99_us": 56243209
+            },
+            "end_to_end": {
+              "count": 594,
+              "p95_us": 52399342,
+              "p99_us": 57146137
+            },
+            "deadline_miss_rate": 0.9614689945815773
+          },
+          "by_model": {
+            "small": {
+              "arrivals": 738,
+              "on_time": 64,
+              "late": 423,
+              "rejected": 0,
+              "unfinished": 251,
+              "ttft": {
+                "count": 492,
+                "p95_us": 20817191,
+                "p99_us": 21702607
+              },
+              "end_to_end": {
+                "count": 487,
+                "p95_us": 20932885,
+                "p99_us": 21803631
+              },
+              "deadline_miss_rate": 0.9132791327913279
+            },
+            "large": {
+              "arrivals": 923,
+              "on_time": 0,
+              "late": 107,
+              "rejected": 0,
+              "unfinished": 816,
+              "ttft": {
+                "count": 114,
+                "p95_us": 56543845,
+                "p99_us": 57383264
+              },
+              "end_to_end": {
+                "count": 107,
+                "p95_us": 57146137,
+                "p99_us": 57806573
+              },
+              "deadline_miss_rate": 1.0
+            }
+          },
+          "loading_gpu_seconds": 34.954239,
+          "forecast_error": {
+            "small": {
+              "windows": 599,
+              "mae_arrivals": 109.63522537562605
+            },
+            "large": {
+              "windows": 599,
+              "mae_arrivals": 115.63998330550919
+            }
+          },
+          "service_fit": {
+            "small": {
+              "startup_us": 33125112,
+              "prefill_us_per_token": 33,
+              "decode_us_per_token": 13956,
+              "mean_prompt_tokens": 972.2625820568928,
+              "mean_output_tokens": 20.38512035010941,
+              "samples": 457
+            },
+            "large": {
+              "startup_us": 34954239,
+              "prefill_us_per_token": 132,
+              "decode_us_per_token": 26396,
+              "mean_prompt_tokens": 758.8534482758621,
+              "mean_output_tokens": 41.01724137931034,
+              "samples": 232
+            }
+          }
+        },
+        "deadline/reactive": {
+          "overall": {
+            "arrivals": 1661,
+            "on_time": 30,
+            "late": 557,
+            "rejected": 0,
+            "unfinished": 1074,
+            "ttft": {
+              "count": 594,
+              "p95_us": 51827022,
+              "p99_us": 56306203
+            },
+            "end_to_end": {
+              "count": 587,
+              "p95_us": 52721047,
+              "p99_us": 57535217
+            },
+            "deadline_miss_rate": 0.9819385912101144
+          },
+          "by_model": {
+            "small": {
+              "arrivals": 738,
+              "on_time": 30,
+              "late": 449,
+              "rejected": 0,
+              "unfinished": 259,
+              "ttft": {
+                "count": 482,
+                "p95_us": 21250469,
+                "p99_us": 22154811
+              },
+              "end_to_end": {
+                "count": 479,
+                "p95_us": 21651639,
+                "p99_us": 22405230
+              },
+              "deadline_miss_rate": 0.959349593495935
+            },
+            "large": {
+              "arrivals": 923,
+              "on_time": 0,
+              "late": 108,
+              "rejected": 0,
+              "unfinished": 815,
+              "ttft": {
+                "count": 112,
+                "p95_us": 56306203,
+                "p99_us": 57230185
+              },
+              "end_to_end": {
+                "count": 108,
+                "p95_us": 57535217,
+                "p99_us": 59538825
+              },
+              "deadline_miss_rate": 1.0
+            }
+          },
+          "loading_gpu_seconds": 34.954239,
+          "forecast_error": {},
+          "service_fit": {}
+        },
+        "deadline/forecast": {
+          "overall": {
+            "arrivals": 1661,
+            "on_time": 30,
+            "late": 557,
+            "rejected": 0,
+            "unfinished": 1074,
+            "ttft": {
+              "count": 594,
+              "p95_us": 51827022,
+              "p99_us": 56306203
+            },
+            "end_to_end": {
+              "count": 587,
+              "p95_us": 52721047,
+              "p99_us": 57535217
+            },
+            "deadline_miss_rate": 0.9819385912101144
+          },
+          "by_model": {
+            "small": {
+              "arrivals": 738,
+              "on_time": 30,
+              "late": 449,
+              "rejected": 0,
+              "unfinished": 259,
+              "ttft": {
+                "count": 482,
+                "p95_us": 21250469,
+                "p99_us": 22154811
+              },
+              "end_to_end": {
+                "count": 479,
+                "p95_us": 21651639,
+                "p99_us": 22405230
+              },
+              "deadline_miss_rate": 0.959349593495935
+            },
+            "large": {
+              "arrivals": 923,
+              "on_time": 0,
+              "late": 108,
+              "rejected": 0,
+              "unfinished": 815,
+              "ttft": {
+                "count": 112,
+                "p95_us": 56306203,
+                "p99_us": 57230185
+              },
+              "end_to_end": {
+                "count": 108,
+                "p95_us": 57535217,
+                "p99_us": 59538825
+              },
+              "deadline_miss_rate": 1.0
+            }
+          },
+          "loading_gpu_seconds": 34.954239,
+          "forecast_error": {
+            "small": {
+              "windows": 599,
+              "mae_arrivals": 109.63522537562605
+            },
+            "large": {
+              "windows": 599,
+              "mae_arrivals": 115.63998330550919
+            }
+          },
+          "service_fit": {
+            "small": {
+              "startup_us": 33125112,
+              "prefill_us_per_token": 33,
+              "decode_us_per_token": 13956,
+              "mean_prompt_tokens": 969.9710467706013,
+              "mean_output_tokens": 20.601336302895323,
+              "samples": 449
+            },
+            "large": {
+              "startup_us": 34954239,
+              "prefill_us_per_token": 132,
+              "decode_us_per_token": 26396,
+              "mean_prompt_tokens": 761.528384279476,
+              "mean_output_tokens": 41.20524017467249,
+              "samples": 229
+            }
+          }
+        }
+      }
+    },
+    "observed_median": {
+      "config": {
+        "data": {
+          "raw_dir": "data/raw/azure-llm-2024",
+          "sources": {
+            "code": "small",
+            "conversation": "large"
+          },
+          "windows": {
+            "train": {
+              "start_us": 0,
+              "duration_us": 60000000
+            },
+            "validation": {
+              "start_us": 60000000,
+              "duration_us": 20000000
+            },
+            "test": {
+              "start_us": 90000000,
+              "duration_us": 60000000
+            }
+          },
+          "drain_us": 5000000,
+          "deadline_budget_us": 2000000,
+          "tight_deadline_budget_us": 1000000,
+          "tight_deadline_every": 4,
+          "mixed_deadlines": false
+        },
+        "simulation": {
+          "models": {
+            "small": {
+              "startup_us": 0,
+              "prefill_us_per_token": 33,
+              "decode_us_per_token": 13956,
+              "decode_us_per_extra_token": 135,
+              "kv_capacity_tokens": 32768,
+              "max_output_tokens": 2048
+            },
+            "large": {
+              "startup_us": 0,
+              "prefill_us_per_token": 132,
+              "decode_us_per_token": 26396,
+              "decode_us_per_extra_token": 0,
+              "kv_capacity_tokens": 32768,
+              "max_output_tokens": 2048
+            }
+          },
+          "initial_models": [
+            "small",
+            "large"
+          ],
+          "prefill_chunk_tokens": 128,
+          "control_interval_us": 100000,
+          "min_ready_us": 0
+        },
+        "scheduler": {
+          "name": "deadline",
+          "risk_budget": 0.1,
+          "max_wait_us": 1000000
+        },
+        "predictor": {
+          "prompt_boundaries": [
+            64,
+            256,
+            1024,
+            4096,
+            16384
+          ],
+          "min_bucket_samples": 8,
+          "calibration_prefixes": [
+            0,
+            16,
+            64,
+            256
+          ]
+        },
+        "allocation": {
+          "tune": false,
+          "name": "forecast",
+          "initial_models": [
+            "small",
+            null
+          ],
+          "startup_us": {
+            "small": 33740482,
+            "large": 35907657
+          },
+          "min_ready_us": 500000,
+          "backlog_threshold": 2,
+          "horizon_ticks": 387,
+          "lookback_ticks": 5,
+          "mode": "recent",
+          "period_ticks": 0,
+          "max_miss_rate": 0.05
+        },
+        "report": {
+          "output_length_boundaries": [
+            32,
+            128
+          ]
+        },
+        "tracking": {
+          "tensorboard": false,
+          "mlflow": false,
+          "mlflow_directory": "data/runs/mlflow",
+          "mlflow_experiment": "serving-sim-validation"
+        }
+      },
+      "results": {
+        "fifo/reactive": {
+          "overall": {
+            "arrivals": 1661,
+            "on_time": 64,
+            "late": 529,
+            "rejected": 0,
+            "unfinished": 1068,
+            "ttft": {
+              "count": 602,
+              "p95_us": 52456080,
+              "p99_us": 55941877
+            },
+            "end_to_end": {
+              "count": 593,
+              "p95_us": 53327201,
+              "p99_us": 57885571
+            },
+            "deadline_miss_rate": 0.9614689945815773
+          },
+          "by_model": {
+            "small": {
+              "arrivals": 738,
+              "on_time": 64,
+              "late": 423,
+              "rejected": 0,
+              "unfinished": 251,
+              "ttft": {
+                "count": 492,
+                "p95_us": 20817191,
+                "p99_us": 21702607
+              },
+              "end_to_end": {
+                "count": 487,
+                "p95_us": 20932885,
+                "p99_us": 21803631
+              },
+              "deadline_miss_rate": 0.9132791327913279
+            },
+            "large": {
+              "arrivals": 923,
+              "on_time": 0,
+              "late": 106,
+              "rejected": 0,
+              "unfinished": 817,
+              "ttft": {
+                "count": 110,
+                "p95_us": 56421149,
+                "p99_us": 57497263
+              },
+              "end_to_end": {
+                "count": 106,
+                "p95_us": 57885571,
+                "p99_us": 58759991
+              },
+              "deadline_miss_rate": 1.0
+            }
+          },
+          "loading_gpu_seconds": 35.907657,
+          "forecast_error": {},
+          "service_fit": {}
+        },
+        "fifo/forecast": {
+          "overall": {
+            "arrivals": 1661,
+            "on_time": 64,
+            "late": 529,
+            "rejected": 0,
+            "unfinished": 1068,
+            "ttft": {
+              "count": 602,
+              "p95_us": 52456080,
+              "p99_us": 55941877
+            },
+            "end_to_end": {
+              "count": 593,
+              "p95_us": 53327201,
+              "p99_us": 57885571
+            },
+            "deadline_miss_rate": 0.9614689945815773
+          },
+          "by_model": {
+            "small": {
+              "arrivals": 738,
+              "on_time": 64,
+              "late": 423,
+              "rejected": 0,
+              "unfinished": 251,
+              "ttft": {
+                "count": 492,
+                "p95_us": 20817191,
+                "p99_us": 21702607
+              },
+              "end_to_end": {
+                "count": 487,
+                "p95_us": 20932885,
+                "p99_us": 21803631
+              },
+              "deadline_miss_rate": 0.9132791327913279
+            },
+            "large": {
+              "arrivals": 923,
+              "on_time": 0,
+              "late": 106,
+              "rejected": 0,
+              "unfinished": 817,
+              "ttft": {
+                "count": 110,
+                "p95_us": 56421149,
+                "p99_us": 57497263
+              },
+              "end_to_end": {
+                "count": 106,
+                "p95_us": 57885571,
+                "p99_us": 58759991
+              },
+              "deadline_miss_rate": 1.0
+            }
+          },
+          "loading_gpu_seconds": 35.907657,
+          "forecast_error": {
+            "small": {
+              "windows": 599,
+              "mae_arrivals": 109.63522537562605
+            },
+            "large": {
+              "windows": 599,
+              "mae_arrivals": 115.63998330550919
+            }
+          },
+          "service_fit": {
+            "small": {
+              "startup_us": 33740482,
+              "prefill_us_per_token": 33,
+              "decode_us_per_token": 13956,
+              "mean_prompt_tokens": 972.2625820568928,
+              "mean_output_tokens": 20.38512035010941,
+              "samples": 457
+            },
+            "large": {
+              "startup_us": 35907657,
+              "prefill_us_per_token": 132,
+              "decode_us_per_token": 26396,
+              "mean_prompt_tokens": 758.8534482758621,
+              "mean_output_tokens": 41.01724137931034,
+              "samples": 232
+            }
+          }
+        },
+        "deadline/reactive": {
+          "overall": {
+            "arrivals": 1661,
+            "on_time": 30,
+            "late": 550,
+            "rejected": 0,
+            "unfinished": 1081,
+            "ttft": {
+              "count": 592,
+              "p95_us": 52429650,
+              "p99_us": 57040587
+            },
+            "end_to_end": {
+              "count": 580,
+              "p95_us": 52807662,
+              "p99_us": 57525655
+            },
+            "deadline_miss_rate": 0.9819385912101144
+          },
+          "by_model": {
+            "small": {
+              "arrivals": 738,
+              "on_time": 30,
+              "late": 449,
+              "rejected": 0,
+              "unfinished": 259,
+              "ttft": {
+                "count": 482,
+                "p95_us": 21250469,
+                "p99_us": 22154811
+              },
+              "end_to_end": {
+                "count": 479,
+                "p95_us": 21651639,
+                "p99_us": 22405230
+              },
+              "deadline_miss_rate": 0.959349593495935
+            },
+            "large": {
+              "arrivals": 923,
+              "on_time": 0,
+              "late": 101,
+              "rejected": 0,
+              "unfinished": 822,
+              "ttft": {
+                "count": 110,
+                "p95_us": 57040587,
+                "p99_us": 57975351
+              },
+              "end_to_end": {
+                "count": 101,
+                "p95_us": 57525655,
+                "p99_us": 59268931
+              },
+              "deadline_miss_rate": 1.0
+            }
+          },
+          "loading_gpu_seconds": 35.907657,
+          "forecast_error": {},
+          "service_fit": {}
+        },
+        "deadline/forecast": {
+          "overall": {
+            "arrivals": 1661,
+            "on_time": 30,
+            "late": 550,
+            "rejected": 0,
+            "unfinished": 1081,
+            "ttft": {
+              "count": 592,
+              "p95_us": 52429650,
+              "p99_us": 57040587
+            },
+            "end_to_end": {
+              "count": 580,
+              "p95_us": 52807662,
+              "p99_us": 57525655
+            },
+            "deadline_miss_rate": 0.9819385912101144
+          },
+          "by_model": {
+            "small": {
+              "arrivals": 738,
+              "on_time": 30,
+              "late": 449,
+              "rejected": 0,
+              "unfinished": 259,
+              "ttft": {
+                "count": 482,
+                "p95_us": 21250469,
+                "p99_us": 22154811
+              },
+              "end_to_end": {
+                "count": 479,
+                "p95_us": 21651639,
+                "p99_us": 22405230
+              },
+              "deadline_miss_rate": 0.959349593495935
+            },
+            "large": {
+              "arrivals": 923,
+              "on_time": 0,
+              "late": 101,
+              "rejected": 0,
+              "unfinished": 822,
+              "ttft": {
+                "count": 110,
+                "p95_us": 57040587,
+                "p99_us": 57975351
+              },
+              "end_to_end": {
+                "count": 101,
+                "p95_us": 57525655,
+                "p99_us": 59268931
+              },
+              "deadline_miss_rate": 1.0
+            }
+          },
+          "loading_gpu_seconds": 35.907657,
+          "forecast_error": {
+            "small": {
+              "windows": 599,
+              "mae_arrivals": 109.63522537562605
+            },
+            "large": {
+              "windows": 599,
+              "mae_arrivals": 115.63998330550919
+            }
+          },
+          "service_fit": {
+            "small": {
+              "startup_us": 33740482,
+              "prefill_us_per_token": 33,
+              "decode_us_per_token": 13956,
+              "mean_prompt_tokens": 969.9710467706013,
+              "mean_output_tokens": 20.601336302895323,
+              "samples": 449
+            },
+            "large": {
+              "startup_us": 35907657,
+              "prefill_us_per_token": 132,
+              "decode_us_per_token": 26396,
+              "mean_prompt_tokens": 761.528384279476,
+              "mean_output_tokens": 41.20524017467249,
+              "samples": 229
+            }
+          }
+        }
+      }
+    },
+    "observed_max": {
+      "config": {
+        "data": {
+          "raw_dir": "data/raw/azure-llm-2024",
+          "sources": {
+            "code": "small",
+            "conversation": "large"
+          },
+          "windows": {
+            "train": {
+              "start_us": 0,
+              "duration_us": 60000000
+            },
+            "validation": {
+              "start_us": 60000000,
+              "duration_us": 20000000
+            },
+            "test": {
+              "start_us": 90000000,
+              "duration_us": 60000000
+            }
+          },
+          "drain_us": 5000000,
+          "deadline_budget_us": 2000000,
+          "tight_deadline_budget_us": 1000000,
+          "tight_deadline_every": 4,
+          "mixed_deadlines": false
+        },
+        "simulation": {
+          "models": {
+            "small": {
+              "startup_us": 0,
+              "prefill_us_per_token": 33,
+              "decode_us_per_token": 13956,
+              "decode_us_per_extra_token": 135,
+              "kv_capacity_tokens": 32768,
+              "max_output_tokens": 2048
+            },
+            "large": {
+              "startup_us": 0,
+              "prefill_us_per_token": 132,
+              "decode_us_per_token": 26396,
+              "decode_us_per_extra_token": 0,
+              "kv_capacity_tokens": 32768,
+              "max_output_tokens": 2048
+            }
+          },
+          "initial_models": [
+            "small",
+            "large"
+          ],
+          "prefill_chunk_tokens": 128,
+          "control_interval_us": 100000,
+          "min_ready_us": 0
+        },
+        "scheduler": {
+          "name": "deadline",
+          "risk_budget": 0.1,
+          "max_wait_us": 1000000
+        },
+        "predictor": {
+          "prompt_boundaries": [
+            64,
+            256,
+            1024,
+            4096,
+            16384
+          ],
+          "min_bucket_samples": 8,
+          "calibration_prefixes": [
+            0,
+            16,
+            64,
+            256
+          ]
+        },
+        "allocation": {
+          "tune": false,
+          "name": "forecast",
+          "initial_models": [
+            "small",
+            null
+          ],
+          "startup_us": {
+            "small": 35942341,
+            "large": 38646209
+          },
+          "min_ready_us": 500000,
+          "backlog_threshold": 2,
+          "horizon_ticks": 387,
+          "lookback_ticks": 5,
+          "mode": "recent",
+          "period_ticks": 0,
+          "max_miss_rate": 0.05
+        },
+        "report": {
+          "output_length_boundaries": [
+            32,
+            128
+          ]
+        },
+        "tracking": {
+          "tensorboard": false,
+          "mlflow": false,
+          "mlflow_directory": "data/runs/mlflow",
+          "mlflow_experiment": "serving-sim-validation"
+        }
+      },
+      "results": {
+        "fifo/reactive": {
+          "overall": {
+            "arrivals": 1661,
+            "on_time": 64,
+            "late": 520,
+            "rejected": 0,
+            "unfinished": 1077,
+            "ttft": {
+              "count": 594,
+              "p95_us": 54271199,
+              "p99_us": 56971628
+            },
+            "end_to_end": {
+              "count": 584,
+              "p95_us": 54522567,
+              "p99_us": 58087907
+            },
+            "deadline_miss_rate": 0.9614689945815773
+          },
+          "by_model": {
+            "small": {
+              "arrivals": 738,
+              "on_time": 64,
+              "late": 423,
+              "rejected": 0,
+              "unfinished": 251,
+              "ttft": {
+                "count": 492,
+                "p95_us": 20817191,
+                "p99_us": 21702607
+              },
+              "end_to_end": {
+                "count": 487,
+                "p95_us": 20932885,
+                "p99_us": 21803631
+              },
+              "deadline_miss_rate": 0.9132791327913279
+            },
+            "large": {
+              "arrivals": 923,
+              "on_time": 0,
+              "late": 97,
+              "rejected": 0,
+              "unfinished": 826,
+              "ttft": {
+                "count": 102,
+                "p95_us": 56971628,
+                "p99_us": 58040651
+              },
+              "end_to_end": {
+                "count": 97,
+                "p95_us": 58290922,
+                "p99_us": 61498543
+              },
+              "deadline_miss_rate": 1.0
+            }
+          },
+          "loading_gpu_seconds": 38.646209,
+          "forecast_error": {},
+          "service_fit": {}
+        },
+        "fifo/forecast": {
+          "overall": {
+            "arrivals": 1661,
+            "on_time": 64,
+            "late": 520,
+            "rejected": 0,
+            "unfinished": 1077,
+            "ttft": {
+              "count": 594,
+              "p95_us": 54271199,
+              "p99_us": 56971628
+            },
+            "end_to_end": {
+              "count": 584,
+              "p95_us": 54522567,
+              "p99_us": 58087907
+            },
+            "deadline_miss_rate": 0.9614689945815773
+          },
+          "by_model": {
+            "small": {
+              "arrivals": 738,
+              "on_time": 64,
+              "late": 423,
+              "rejected": 0,
+              "unfinished": 251,
+              "ttft": {
+                "count": 492,
+                "p95_us": 20817191,
+                "p99_us": 21702607
+              },
+              "end_to_end": {
+                "count": 487,
+                "p95_us": 20932885,
+                "p99_us": 21803631
+              },
+              "deadline_miss_rate": 0.9132791327913279
+            },
+            "large": {
+              "arrivals": 923,
+              "on_time": 0,
+              "late": 97,
+              "rejected": 0,
+              "unfinished": 826,
+              "ttft": {
+                "count": 102,
+                "p95_us": 56971628,
+                "p99_us": 58040651
+              },
+              "end_to_end": {
+                "count": 97,
+                "p95_us": 58290922,
+                "p99_us": 61498543
+              },
+              "deadline_miss_rate": 1.0
+            }
+          },
+          "loading_gpu_seconds": 38.646209,
+          "forecast_error": {
+            "small": {
+              "windows": 599,
+              "mae_arrivals": 109.63522537562605
+            },
+            "large": {
+              "windows": 599,
+              "mae_arrivals": 115.63998330550919
+            }
+          },
+          "service_fit": {
+            "small": {
+              "startup_us": 35942341,
+              "prefill_us_per_token": 33,
+              "decode_us_per_token": 13956,
+              "mean_prompt_tokens": 972.2625820568928,
+              "mean_output_tokens": 20.38512035010941,
+              "samples": 457
+            },
+            "large": {
+              "startup_us": 38646209,
+              "prefill_us_per_token": 132,
+              "decode_us_per_token": 26396,
+              "mean_prompt_tokens": 758.8534482758621,
+              "mean_output_tokens": 41.01724137931034,
+              "samples": 232
+            }
+          }
+        },
+        "deadline/reactive": {
+          "overall": {
+            "arrivals": 1661,
+            "on_time": 30,
+            "late": 540,
+            "rejected": 0,
+            "unfinished": 1091,
+            "ttft": {
+              "count": 582,
+              "p95_us": 53925277,
+              "p99_us": 57195320
+            },
+            "end_to_end": {
+              "count": 570,
+              "p95_us": 54085436,
+              "p99_us": 57549627
+            },
+            "deadline_miss_rate": 0.9819385912101144
+          },
+          "by_model": {
+            "small": {
+              "arrivals": 738,
+              "on_time": 30,
+              "late": 449,
+              "rejected": 0,
+              "unfinished": 259,
+              "ttft": {
+                "count": 482,
+                "p95_us": 21250469,
+                "p99_us": 22154811
+              },
+              "end_to_end": {
+                "count": 479,
+                "p95_us": 21651639,
+                "p99_us": 22405230
+              },
+              "deadline_miss_rate": 0.959349593495935
+            },
+            "large": {
+              "arrivals": 923,
+              "on_time": 0,
+              "late": 91,
+              "rejected": 0,
+              "unfinished": 832,
+              "ttft": {
+                "count": 100,
+                "p95_us": 57195320,
+                "p99_us": 59779139
+              },
+              "end_to_end": {
+                "count": 91,
+                "p95_us": 57782553,
+                "p99_us": 62007483
+              },
+              "deadline_miss_rate": 1.0
+            }
+          },
+          "loading_gpu_seconds": 38.646209,
+          "forecast_error": {},
+          "service_fit": {}
+        },
+        "deadline/forecast": {
+          "overall": {
+            "arrivals": 1661,
+            "on_time": 30,
+            "late": 540,
+            "rejected": 0,
+            "unfinished": 1091,
+            "ttft": {
+              "count": 582,
+              "p95_us": 53925277,
+              "p99_us": 57195320
+            },
+            "end_to_end": {
+              "count": 570,
+              "p95_us": 54085436,
+              "p99_us": 57549627
+            },
+            "deadline_miss_rate": 0.9819385912101144
+          },
+          "by_model": {
+            "small": {
+              "arrivals": 738,
+              "on_time": 30,
+              "late": 449,
+              "rejected": 0,
+              "unfinished": 259,
+              "ttft": {
+                "count": 482,
+                "p95_us": 21250469,
+                "p99_us": 22154811
+              },
+              "end_to_end": {
+                "count": 479,
+                "p95_us": 21651639,
+                "p99_us": 22405230
+              },
+              "deadline_miss_rate": 0.959349593495935
+            },
+            "large": {
+              "arrivals": 923,
+              "on_time": 0,
+              "late": 91,
+              "rejected": 0,
+              "unfinished": 832,
+              "ttft": {
+                "count": 100,
+                "p95_us": 57195320,
+                "p99_us": 59779139
+              },
+              "end_to_end": {
+                "count": 91,
+                "p95_us": 57782553,
+                "p99_us": 62007483
+              },
+              "deadline_miss_rate": 1.0
+            }
+          },
+          "loading_gpu_seconds": 38.646209,
+          "forecast_error": {
+            "small": {
+              "windows": 599,
+              "mae_arrivals": 109.63522537562605
+            },
+            "large": {
+              "windows": 599,
+              "mae_arrivals": 115.63998330550919
+            }
+          },
+          "service_fit": {
+            "small": {
+              "startup_us": 35942341,
+              "prefill_us_per_token": 33,
+              "decode_us_per_token": 13956,
+              "mean_prompt_tokens": 969.9710467706013,
+              "mean_output_tokens": 20.601336302895323,
+              "samples": 449
+            },
+            "large": {
+              "startup_us": 38646209,
+              "prefill_us_per_token": 132,
+              "decode_us_per_token": 26396,
+              "mean_prompt_tokens": 761.528384279476,
+              "mean_output_tokens": 41.20524017467249,
+              "samples": 229
+            }
+          }
+        }
+      }
+    }
+  }
+}
